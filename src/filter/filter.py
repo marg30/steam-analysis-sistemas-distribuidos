@@ -13,10 +13,16 @@ if sending_queue_name:
 
 def filter_logic(message_body):
     print(f"Processing message: {message_body}")
-    if sending_queue:
-        sending_queue.send_message(message_body)
-    else:
-        print(f"Message passed all filters: {message_body}")
 
 
-receiving_queue.receive_messages(filter_logic)
+# receiving_queue.receive_messages(filter_logic)
+
+while True:
+    with receiving_queue.next() as message:
+        if message is None:
+            continue
+        filter_logic(message)
+        if sending_queue:
+            sending_queue.send_message(message)
+        else:
+            print(f"Message passed all filters: {message}")
