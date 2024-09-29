@@ -1,6 +1,9 @@
 """Module containing CLI utilities for the Joiner"""
-from argparse import ArgumentParser
+import os
+from typing import Optional
+from argparse import ArgumentParser, ArgumentError
 from pathlib import Path
+
 
 class JoinerArgumentParser(ArgumentParser):
     """Argument parser for the Joiner CLI"""
@@ -17,12 +20,26 @@ class JoinerArgumentParser(ArgumentParser):
             '--input-queue',
             help='Input queue name',
             type=str,
-            required=True
         )
         self.add_argument(
             '-o',
             '--output-queue',
             help='Output queue name',
             type=str,
-            required=True
         )
+
+    def parse_args(self, *args, **kwargs):
+        args = super().parse_args(*args, **kwargs)
+        try:
+            args.input_queue = self._check_env(args.input_queue, 'INPUT_QUEUE', 'input-queue')
+            args.output_queue = self._check_env(args.output_queue, 'OUTPUT_QUEUE', 'output-queue')
+        except ArgumentError as err:
+            self.error(str(err))
+        return args
+
+    def _check_env(self, argument: Optional[str], env_var: str, arg_name: str) -> str:
+        if argument is None:
+            argument = os.getenv(env_var)
+        if argument is None:
+            raise ArgumentError(None, f'Either {arg_name} or {env_var} must be set')
+        return argument
