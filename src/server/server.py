@@ -6,6 +6,7 @@ from multiprocessing import Lock, Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
+from mom.mom_queue import MOMQueue
 
 from config import ServerConfig
 
@@ -48,15 +49,19 @@ class Server:
 
 
     def __handle_games_batch(self, client_sock: socket.socket, msg: list):
+        q = MOMQueue(queue_name="ex1")
+        q.send_message("asd")
         # TODO : send to proper topic
-        print(msg[-1])
+        # print(msg[-1])
+        pass
     
     def __handle_games_end(self, client_sock: socket.socket, msg: list):
         ...
     
     def __handle_reviews_batch(self, client_sock: socket.socket, msg: list):
         # TODO : send to proper topic
-        print(msg[-1])
+        # print(msg[-1])
+        pass
     
     def __handle_reviews_end(self, client_sock: socket.socket, msg: list):
         ...

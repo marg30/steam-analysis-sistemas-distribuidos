@@ -8,9 +8,10 @@ networks:
 services:
   rabbitmq:
     container_name: rabbitmq
-    build:
-      context: ./src/rabbitmq
-      dockerfile: rabbitmq.dockerfile
+    # build:
+    #   context: ./src/rabbitmq
+    #   dockerfile: rabbitmq.dockerfile
+    image: rabbitmq-node:latest
     networks:
     - testing_net
     ports:
