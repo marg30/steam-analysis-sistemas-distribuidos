@@ -1,5 +1,2 @@
-FROM ubuntu:20.04
-
-# Install golang
-RUN apt update && apt install python3 python3-pip -y
+FROM python:3.9.7-slim
 RUN pip3 install pika
