@@ -25,6 +25,8 @@ class MOMExchange:
         :param exchange_type: Type of the exchange (fanout, direct, topic, etc.).
         :param host: RabbitMQ server host (default is 'rabbitmq').
         """
+        self.method_frame = None
+        self.current_message = None
         self.exchange_name = exchange_name
         self.mode = mode
         self.connection = pika.BlockingConnection(pika.ConnectionParameters(host=host))
@@ -44,15 +46,16 @@ class MOMExchange:
         else:
             self.queue_name = None
 
-    def send_message(self, message):
+    def send_message(self, message, key=''):
         """
         Publishes a message to the exchange.
 
         :param message: The message to publish.
+        :param key: The routing key for the message.
         """
         self.channel.basic_publish(
             exchange=self.exchange_name,
-            routing_key='',
+            routing_key=key,
             body=message,
             properties=pika.BasicProperties(delivery_mode=2)  # Make the message persistent
         )
