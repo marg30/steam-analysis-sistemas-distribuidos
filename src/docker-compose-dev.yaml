@@ -1,0 +1,189 @@
+version: '3'
+services:
+  rabbitmq:
+    build:
+      context: ./rabbitmq
+      dockerfile: rabbitmq.dockerfile
+    ports:
+      - 15672:15672
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://rabbitmq:15672"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  filter1:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=1
+      - RECEIVING_QUEUE=filter1_queue
+      - SENDING_QUEUE=filter2_queue
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+
+  filter2:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=2
+      - RECEIVING_QUEUE=filter2_queue
+      - SENDING_QUEUE=filter3_queue 
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+
+  filter3:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=3
+      - RECEIVING_QUEUE=filter3_queue
+      - EXCHANGE_PUBLISHER=exchange
+      - EXCHANGE_TYPE=fanout
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+  
+  filter4:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=4
+      - EXCHANGE_SUBSCRIBER=exchange
+      - EXCHANGE_TYPE=fanout
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+
+  filter5:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=5
+      - EXCHANGE_SUBSCRIBER=exchange
+      - EXCHANGE_TYPE=fanout
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+
+  filter6:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=6
+      - EXCHANGE_SUBSCRIBER=direct-exchange
+      - EXCHANGE_TYPE=direct
+      - ROUTING_KEY=info,debug
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+  
+  filter7:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=7
+      - EXCHANGE_SUBSCRIBER=direct-exchange
+      - EXCHANGE_TYPE=direct
+      - ROUTING_KEY=error
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+
+  filter8:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=8
+      - EXCHANGE_SUBSCRIBER=topic-exchange
+      - EXCHANGE_TYPE=topic
+      - ROUTING_KEY=*.orange.*
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 
+  
+  filter9:
+    build:
+      context: ./filter
+      dockerfile: filter.dockerfile
+    restart: on-failure
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links: 
+      - rabbitmq
+    environment:
+      - PYTHONUNBUFFERED=1
+      - FILTER_ID=9
+      - EXCHANGE_SUBSCRIBER=topic-exchange
+      - EXCHANGE_TYPE=topic
+      - ROUTING_KEY=*.*.rabbit
+    volumes:
+      - ./mom/mom_queue.py:/root/mom_queue.py 
+      - ./mom/mom_exchange.py:/root/mom_exchange.py 

@@ -1,0 +1,29 @@
+name: tp0
+networks:
+  testing_net:
+    ipam:
+      config:
+      - subnet: 172.25.125.0/24
+      driver: default
+services:
+  client:
+    container_name: client1
+    image: client:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./data:/data
+    depends_on:
+      - server
+  server:
+    container_name: server
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    image: server:latest
+    networks:
+    - testing_net
+    volumes:
+    - ./src/server/config.ini:/config.ini
