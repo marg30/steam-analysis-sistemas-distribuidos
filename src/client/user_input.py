@@ -1,13 +1,19 @@
-import csv
+from protocol.serialization.charset import SpecialCharset
 
-def csv_batch_generator(file_path, batch_size):
-    """Read a CSV file and yield rows in batches of `batch_size`."""
+def csv_chunk_generator(file_path, max_chunk_size):
+    """Read a CSV file and yield a chunk of rows in batches
+    with length less than `max_chunk_size`."""
     with open(file_path, mode='r') as file:
-        batch = []
+        batch = ""
         for row in file:
-            batch.append(row)
-            if len(batch) == batch_size:
-                yield batch
-                batch = []
+            available_len = max_chunk_size - len(batch)
+            if len(row) < available_len:
+                batch += row
+                continue
+
+            batch += row[:available_len]
+            batch += SpecialCharset.INCOMPLETE_RECORD.value
+            yield batch
+            batch = row[available_len:]
         if batch:
             yield batch
