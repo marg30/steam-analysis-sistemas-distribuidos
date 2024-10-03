@@ -2,6 +2,7 @@
 from typing import Dict, Optional
 from pathlib import Path
 from src.joiner.storage.key import StorageKey
+import logging
 
 class Shard:
     """Class to represent a shard"""
@@ -25,10 +26,19 @@ class Shard:
 
     def load(self, key: str) -> Optional[bytes]:
         """Loads content from the shard"""
-        if key not in self.files:
+        if not self._key_exists(key):
+            logging.error("Key not found: %s", key)
             return None
         with open(self.files[key], 'rb') as f:
             return f.read()
+
+    def _key_exists(self, key: str) -> bool:
+        if key in self.files:
+            return True
+        if (self.base_path / self.shard_id / key).exists():
+            self.files[key] = self.base_path / self.shard_id / key
+            return True
+        return False
 
 class ShardManager:
     """Class to manage the shards and save/retrieve content from them"""
@@ -46,5 +56,6 @@ class ShardManager:
     def load(self, key: StorageKey) -> Optional[bytes]:
         """Loads content from the corresponding shard"""
         if key.main_key not in self.shards:
+            logging.error("Main key not found: %s", key.main_key)
             return None
         return self.shards[key.main_key].load(key.secondary_key)

@@ -1,0 +1,12 @@
+from src.common.config import BaseConfig
+
+MAX_WORKERS_KEY="MAX_WORKERS"
+LOGGING_LEVEL_KEY="LOGGING_LEVEL"
+
+class JoinerConfig(BaseConfig):
+    """Class to read the joiner configuration"""
+
+    def __init__(self, config_fname):
+        super().__init__(config_fname)
+        self.max_workers = int(self.read(MAX_WORKERS_KEY))
+        self.logging_level = self.read(LOGGING_LEVEL_KEY)
