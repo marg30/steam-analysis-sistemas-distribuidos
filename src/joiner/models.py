@@ -64,8 +64,6 @@ class GameInfo(BaseData):
     @classmethod
     def from_bytes(cls, data: bytes):
         fields = data.split(FIELD_RECORD_SEPARATOR)
-        print(fields)
-        print(len(fields))
         genres = [g.decode() for g in fields[4].split(LABELS_SEPARATOR)]
         platforms = [p.decode() for p in fields[6].split(LABELS_SEPARATOR)]
         return cls(
