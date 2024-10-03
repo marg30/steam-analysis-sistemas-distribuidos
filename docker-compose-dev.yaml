@@ -50,9 +50,12 @@ services:
       - PYTHONUNBUFFERED=1
       - INPUT_QUEUE=input_joiner_1
       - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
     image: joiner:latest
     networks:
     - testing_net
     depends_on:
       rabbitmq: 
         condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
