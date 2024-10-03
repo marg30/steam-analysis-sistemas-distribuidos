@@ -1,6 +1,6 @@
 """Module that contains the StorageKey class"""
 from dataclasses import dataclass
-from models import GameInfo, Review
+from src.joiner.models import GameInfo, Review
 
 @dataclass
 class StorageKey:

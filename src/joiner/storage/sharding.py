@@ -1,7 +1,7 @@
 """Module to implement sharding of the storage"""
 from typing import Dict, Optional
 from pathlib import Path
-from storage.key import StorageKey
+from src.joiner.storage.key import StorageKey
 
 class Shard:
     """Class to represent a shard"""

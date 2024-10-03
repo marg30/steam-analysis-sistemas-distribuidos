@@ -1,8 +1,8 @@
 """Module containing logic to store and retrieve GameInfo objects"""
 from pathlib import Path
-from models import GameInfo, Review
-from storage.sharding import ShardManager
-from storage.key import StorageKey
+from src.joiner.models import GameInfo, Review
+from src.joiner.storage.sharding import ShardManager
+from src.joiner.storage.key import StorageKey
 
 class GameStorage:
     """Object to store and retrieve GameInfo objects to/from a storage"""

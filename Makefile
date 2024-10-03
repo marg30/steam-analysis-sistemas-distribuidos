@@ -8,6 +8,7 @@ all:
 docker-image:
 	docker build -f ./src/server/Dockerfile -t "server:latest" .
 	docker build -f ./src/client/Dockerfile -t "client:latest" .
+	docker build -f ./src/joiner/Dockerfile -t "joiner:latest" .
 .PHONY: docker-image
 
 docker-compose-up: docker-image

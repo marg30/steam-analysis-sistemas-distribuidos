@@ -6,6 +6,19 @@ networks:
       - subnet: 172.25.125.0/24
       driver: default
 services:
+  rabbitmq:
+    build:
+      context: src/rabbitmq
+      dockerfile: Dockerfile
+    ports:
+      - 15672:15672
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://rabbitmq:15672"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - testing_net
   client:
     container_name: client1
     image: client:latest
@@ -25,5 +38,21 @@ services:
     image: server:latest
     networks:
     - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
     volumes:
     - ./src/server/config.ini:/config.ini
+  joiner:
+    container_name: joiner
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - INPUT_QUEUE=input_joiner_1
+      - OUTPUT_QUEUE=output_joiner
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy

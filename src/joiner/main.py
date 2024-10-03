@@ -1,13 +1,10 @@
 """Main module for joiner package."""
-from pathlib import Path
-from mom import MOM
-from storage import GameStorage
-from models import GameInfo, Review, JoinedData, BaseData
-from cli import JoinerArgumentParser
+from src.joiner.storage import GameStorage
+from src.joiner.models import GameInfo, Review, JoinedData, BaseData
+from src.joiner.cli import JoinerArgumentParser
+from src.mom.mom_queue import MOMQueue
 
-DATA_PATH = Path("data")
-
-def process_data(model: BaseData, storage: GameStorage, output_mom: MOM):
+def process_data(model: BaseData, storage: GameStorage, output_mom: MOMQueue):
     """Process the data received from the MOM"""
     if isinstance(model, GameInfo):
         storage.save(model)
@@ -25,12 +22,13 @@ def main():
     parser = JoinerArgumentParser()
     args = parser.parse_args()
     print(args)
-    mom = MOM(args.input_queue)
-    output_mom = MOM(args.output_queue)
+    mom = MOMQueue(args.input_queue)
+    output_mom = MOMQueue(args.output_queue)
     storage = GameStorage(args.data_dir)
     while True:
         with mom.next() as model:
             if model is None:
+                print("No more data to process.")
                 break
             process_data(model, storage, output_mom)
 
