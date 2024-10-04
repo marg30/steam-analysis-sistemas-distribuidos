@@ -51,7 +51,7 @@ class Server:
 
     def __handle_game(self, game_bytes):
         print(game_bytes[:20] + game_bytes[-20:])
-    
+
     def __handle_review(self, review_bytes):
         print(review_bytes[:20] + review_bytes[-20:])
 
