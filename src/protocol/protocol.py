@@ -29,10 +29,10 @@ class Protocol:
             logging.warning(f"Unknown message type: {code}")
             return ["UNKNOWN"]
         msg_type = cls.MESSAGE_TYPES[code]
-        header = [code, data_len]
-        if data_bytes:
-            header.append(msg_type.decode(data_bytes))
-        return header
+        msg = [code, data_len]
+        data = msg_type.decode(data_bytes) if data_bytes else []
+        msg.append(data)
+        return msg
 
     @classmethod
     def send(cls, sock: socket, message_bytes) -> int:

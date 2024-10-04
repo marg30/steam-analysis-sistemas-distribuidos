@@ -1,4 +1,4 @@
-name: tp0
+name: steam-analysis
 networks:
   testing_net:
     ipam:
@@ -6,6 +6,18 @@ networks:
       - subnet: 172.25.125.0/24
       driver: default
 services:
+  rabbitmq:
+    container_name: rabbitmq
+    image: rabbitmq-node:latest
+    networks:
+    - testing_net
+    ports:
+      - 15672:15672
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://rabbitmq:15672"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
   client:
     container_name: client1
     image: client:latest
@@ -27,3 +39,8 @@ services:
     - testing_net
     volumes:
     - ./src/server/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    links:
+      - rabbitmq

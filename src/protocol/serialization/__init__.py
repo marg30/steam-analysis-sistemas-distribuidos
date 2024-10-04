@@ -1,7 +1,6 @@
-from protocol.serialization.games_batch import GamesBatchMessage 
-from protocol.serialization.reviews_batch import ReviewsBatchMessage
+from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChunkMessage
 
 __all__ = [
-    "GamesBatchMessage",
-    "ReviewsBatchMessage",
+    "GamesChunkMessage",
+    "ReviewsChunkMessage",
 ]
