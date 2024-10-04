@@ -19,7 +19,8 @@ class Client:
     def _send_games(self, sock):
         games_chunk = csv_chunk_generator(
             self._config.games_path,
-            self._config.games_batch_size
+            self._config.games_batch_size,
+            skip_header=True
         )
         for batch in games_chunk:
             Protocol.send(sock, GamesChunkMessage.encode(batch))
@@ -27,7 +28,8 @@ class Client:
     def _send_review(self, sock):
         reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
-            self._config.reviews_batch_size
+            self._config.reviews_batch_size,
+            skip_header=True
         )
         for batch in reviews_batches:
             Protocol.send(sock, ReviewsChunkMessage.encode(batch))
