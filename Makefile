@@ -6,6 +6,8 @@ default: build
 all:
 
 docker-image:
+	docker build -f ./src/pika-base.dockerfile -t "rabbitmq-python-base:0.0.1" .
+	docker build -f ./src/mom/Dockerfile -t "rabbitmq-node:latest" .
 	docker build -f ./src/server/Dockerfile -t "server:latest" .
 	docker build -f ./src/client/Dockerfile -t "client:latest" .
 	docker build -f ./src/joiner/Dockerfile -t "joiner:latest" .

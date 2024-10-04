@@ -3,10 +3,9 @@ import signal
 import socket
 
 from config import ClientConfig
-from protocol import Protocol, MessageTypes
-from protocol.serialization.games_batch import GamesBatchMessage
-from protocol.serialization.reviews_batch import ReviewsBatchMessage
-from user_input import csv_batch_generator
+from protocol import Protocol
+from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChunkMessage
+from user_input import csv_chunk_generator
 
 class Client:
     def __init__(self, config: ClientConfig):
@@ -18,21 +17,20 @@ class Client:
         )
 
     def _send_games(self, sock):
-        games_batches = csv_batch_generator(
+        games_chunk = csv_chunk_generator(
             self._config.games_path,
             self._config.games_batch_size
         )
-        for batch in games_batches:
-            Protocol.send(sock, GamesBatchMessage.encode(batch))
-            break
+        for batch in games_chunk:
+            Protocol.send(sock, GamesChunkMessage.encode(batch))
 
     def _send_review(self, sock):
-        reviews_batches = csv_batch_generator(
+        reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
             self._config.reviews_batch_size
         )
         for batch in reviews_batches:
-            Protocol.send(sock, ReviewsBatchMessage.encode(batch))
+            Protocol.send(sock, ReviewsChunkMessage.encode(batch))
 
     def _show_results(self, sock):
         logging.info(f"[RESULTS] TODO")

@@ -2,12 +2,14 @@ import socket
 import logging
 import signal
 
-from multiprocessing import Lock, Manager
+from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
+from mom.mom_exchange import MOMExchange # TODO : implement exchange usage
 
 from config import ServerConfig
+from protocol.serialization.charset import SpecialCharset
 
 
 class Server:
@@ -21,11 +23,11 @@ class Server:
         self._processes = []
         self._shutdown_flag = Manager().Value('i', 0)
         self._handlers = {
-            MessageTypes.GamesBatch.value: self.__handle_games_batch,
-            MessageTypes.GamesEnd.value: self.__handle_games_end,
-            MessageTypes.ReviewsBatch.value: self.__handle_reviews_batch,
-            MessageTypes.ReviewsEnd.value: self.__handle_reviews_end,
+            MessageTypes.GamesChunk.value: self.__handle_games_chunk,
+            MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
         }
+        self._game_accumulator = None
+        self._review_accumulator = None
 
     def run(self):
         """
@@ -47,19 +49,42 @@ class Server:
                 raise
 
 
-    def __handle_games_batch(self, client_sock: socket.socket, msg: list):
-        # TODO : send to proper topic
-        print(msg[-1])
+    def __handle_game(self, game_bytes):
+        print(game_bytes[:20] + game_bytes[-20:])
     
-    def __handle_games_end(self, client_sock: socket.socket, msg: list):
-        ...
+    def __handle_review(self, review_bytes):
+        print(review_bytes[:20] + review_bytes[-20:])
+
+    def __handle_batch_chunk(self, client_sock: socket.socket, msg: list, apply_fn):
+        data = msg[2]
+        first_record: bytes = data[0]
+        last_record: bytes = data[-1]
+        if self._game_accumulator:
+            if len(data) == 1 and last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
+                self._game_accumulator += last_record[:-1]
+                return
+            acumm = self._game_accumulator + first_record
+            self._game_accumulator = None
+            last_index = len(data)
+            if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
+                self._game_accumulator = last_record[:-1]
+                last_index -= 1
+            for record in [acumm] + data[1:last_index]:
+                apply_fn(record)
+            return
+        if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
+            self._game_accumulator = last_record[:-1]
+            for record in data[:-1]:
+                apply_fn(record)
+            return
+        for record in data:
+            apply_fn(record)
+
+    def __handle_games_chunk(self, client_sock: socket.socket, msg: list):
+        self.__handle_batch_chunk(client_sock, msg, self.__handle_game)
     
-    def __handle_reviews_batch(self, client_sock: socket.socket, msg: list):
-        # TODO : send to proper topic
-        print(msg[-1])
-    
-    def __handle_reviews_end(self, client_sock: socket.socket, msg: list):
-        ...
+    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list):
+        self.__handle_batch_chunk(client_sock, msg, self.__handle_review)
     
     def __handle_message(self, client_sock: socket.socket, msg: list):
         self._handlers[Protocol.code(msg)](client_sock, msg)

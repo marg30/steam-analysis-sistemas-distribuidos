@@ -1,4 +1,4 @@
-name: tp0
+name: steam-analysis
 networks:
   testing_net:
     ipam:
@@ -7,9 +7,10 @@ networks:
       driver: default
 services:
   rabbitmq:
-    build:
-      context: src/rabbitmq
-      dockerfile: Dockerfile
+    container_name: rabbitmq
+    image: rabbitmq-node:latest
+    networks:
+    - testing_net
     ports:
       - 15672:15672
     healthcheck:
@@ -17,8 +18,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    networks:
-      - testing_net
   client:
     container_name: client1
     image: client:latest
@@ -43,6 +42,8 @@ services:
         condition: service_healthy
     volumes:
     - ./src/server/config.ini:/config.ini
+    links:
+      - rabbitmq
   joiner:
     container_name: joiner
     entrypoint: python3 -m src.joiner.main
