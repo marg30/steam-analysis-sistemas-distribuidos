@@ -1,6 +1,7 @@
 FROM python:3.9-slim as joiner
 
 COPY src/mom /src/mom
+COPY src/common /src/common
 COPY src/joiner/ /src/joiner
 RUN touch /src/__init__.py
 RUN touch /__init__.py

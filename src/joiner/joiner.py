@@ -6,6 +6,7 @@ from multiprocessing import Manager, Barrier, Process, Queue
 from src.mom.mom_queue import MOMQueue
 from src.joiner.models import GameInfo, Review, JoinedData
 from src.joiner.storage import GameStorage
+from src.joiner.parser import CsvLineParser
 
 class JoinProcess(Process):
     """Process that joins games and reviews"""
@@ -96,7 +97,11 @@ class Joiner:
         self._internal_joined_queue = Manager().Queue()
         self._processes = []
         for _ in range(max_workers):
-            process = JoinProcess(self._internal_data_queue, storage, self._internal_joined_queue, self._barrier)
+            process = JoinProcess(
+                self._internal_data_queue, storage,
+                self._internal_joined_queue,
+                self._barrier
+            )
             process.start()
             self._processes.append(process)
         sender = OutputSender(self._internal_joined_queue, output_queue)
@@ -110,9 +115,10 @@ class Joiner:
             with self._input_queue.next() as msg:
                 if msg is None:
                     break
-                self._internal_data_queue.put(self.__msg_to_model(msg))
+                CsvLineParser().parse_bytes(msg)
+                #self._internal_data_queue.put(self.__msg_to_model(msg))
 
-    def __handle_sigterm(self, signum, frame):
+    def __handle_sigterm(self, _signum, _frame):
         self._run = False
         self._input_queue.close()
         self._output_queue.close()

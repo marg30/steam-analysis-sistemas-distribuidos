@@ -6,7 +6,7 @@ from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import MOMExchange # TODO : implement exchange usage
+from mom.mom_exchange import MOMExchange, ExchangeMode
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
@@ -49,45 +49,49 @@ class Server:
                 raise
 
 
-    def __handle_game(self, game_bytes):
+    def __handle_game(self, game_bytes, mom: MOMExchange):
         print(game_bytes[:20] + game_bytes[-20:])
+        mom.send_message(game_bytes)
 
-    def __handle_review(self, review_bytes):
+    def __handle_review(self, review_bytes, mom: MOMExchange):
         print(review_bytes[:20] + review_bytes[-20:])
+        mom.send_message(review_bytes)
 
-    def __handle_batch_chunk(self, client_sock: socket.socket, msg: list, apply_fn):
+    def __handle_batch_chunk(
+        self, client_sock: socket.socket, msg: list, apply_fn, mom: MOMExchange
+    ):
         data = msg[2]
         first_record: bytes = data[0]
         last_record: bytes = data[-1]
         if self._game_accumulator:
             if len(data) == 1 and last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
-                self._game_accumulator += last_record[:-1]
+                self._game_accumulator += last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 return
             acumm = self._game_accumulator + first_record
             self._game_accumulator = None
             last_index = len(data)
             if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
-                self._game_accumulator = last_record[:-1]
+                self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
             for record in [acumm] + data[1:last_index]:
-                apply_fn(record)
+                apply_fn(record, mom)
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
-            self._game_accumulator = last_record[:-1]
+            self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
             for record in data[:-1]:
-                apply_fn(record)
+                apply_fn(record, mom)
             return
         for record in data:
-            apply_fn(record)
+            apply_fn(record, mom)
 
-    def __handle_games_chunk(self, client_sock: socket.socket, msg: list):
-        self.__handle_batch_chunk(client_sock, msg, self.__handle_game)
-    
-    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list):
-        self.__handle_batch_chunk(client_sock, msg, self.__handle_review)
-    
-    def __handle_message(self, client_sock: socket.socket, msg: list):
-        self._handlers[Protocol.code(msg)](client_sock, msg)
+    def __handle_games_chunk(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+        self.__handle_batch_chunk(client_sock, msg, self.__handle_game, mom)
+
+    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+        self.__handle_batch_chunk(client_sock, msg, self.__handle_review, mom)
+
+    def __handle_message(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+        self._handlers[Protocol.code(msg)](client_sock, msg, mom)
 
     def __handle_client_connection(self, client_sock: socket.socket):
         """
@@ -96,12 +100,13 @@ class Server:
         If a problem arises in the communication with the client, the
         client socket will also be closed
         """
+        mom = MOMExchange('joiner_exchange', mode=ExchangeMode.PUBLISH)
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value:
                 try:
                     msg = Protocol.recv(client_sock)
-                    self.__handle_message(client_sock, msg)
+                    self.__handle_message(client_sock, msg, mom)
                 except socket.timeout:
                     continue
         except OSError as e:

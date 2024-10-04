@@ -26,9 +26,10 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./data:/data
+    - ./sample_data:/data
     depends_on:
-      - server
+      server:
+        condition: service_started
   server:
     container_name: server
     entrypoint: python3 /main.py
@@ -40,6 +41,8 @@ services:
     depends_on:
       rabbitmq: 
         condition: service_healthy
+      joiner:
+        condition: service_started
     volumes:
     - ./src/server/config.ini:/config.ini
     links:
