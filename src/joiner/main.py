@@ -23,7 +23,6 @@ def main():
         input_exchange,
         output_mom,
         storage,
-        max_workers=config.max_workers
     ).run()
 
 if __name__ == "__main__":

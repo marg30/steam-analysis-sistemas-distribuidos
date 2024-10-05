@@ -15,7 +15,6 @@ class Joiner:
         input_queue: MOMQueue,
         output_queue: MOMQueue,
         storage: GameStorage,
-        max_workers: int = 1,
     ):
         self._run = True
         self._input_queue = input_queue
