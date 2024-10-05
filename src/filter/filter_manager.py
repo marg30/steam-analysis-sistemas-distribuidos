@@ -98,7 +98,7 @@ class FilterManager:
                     game = self.generate_random_game()
                     review = self.generate_random_review(game.app_id, game.name)
                     data = JoinedData(game, review)
-                    print(data.__dict__)
+                    # print(data.__dict__)
                     queue.send_message(data.as_bytes())
                 time.sleep(30)
 
