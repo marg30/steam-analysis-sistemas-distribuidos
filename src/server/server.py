@@ -7,7 +7,7 @@ from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import PublisherExchange
+from mom.mom_exchange import PublisherExchange, ExchangeType
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
@@ -27,6 +27,8 @@ class Server:
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
         }
+        self._petition_id = 0
+        self._process_petition_id = 0
         self._game_accumulator = None
         self._review_accumulator = None
         self._sharding = lambda message: str((hash(message)%((sys.maxsize+1)*2)%config.joiners_amount)+1)
@@ -42,9 +44,10 @@ class Server:
         while self._run:
             try:
                 client_sock = self.__accept_new_connection()
-                p = Process(target=self.__handle_client_connection, args=(client_sock, ))
+                p = Process(target=self.__handle_client_connection, args=(client_sock, self._petition_id))
                 p.start()
                 self._processes.append(p)
+                self._petition_id += 1
             except OSError as _:
                 if not self._run:
                     break
@@ -53,20 +56,26 @@ class Server:
 
     def __handle_game(self, game_bytes, mom: PublisherExchange):
         print(game_bytes[:20] + game_bytes[-20:])
-        mom.send_message(game_bytes)
+        mom.send_message(self.__join_msg_and_petition(self._process_petition_id, game_bytes))
 
     def __handle_review(self, review_bytes, mom: PublisherExchange):
         print(review_bytes[:20] + review_bytes[-20:])
-        mom.send_message(review_bytes)
+        mom.send_message(self.__join_msg_and_petition(self._process_petition_id, review_bytes))
+
+    def __join_msg_and_petition(self, petition_id: int, msg_bytes: bytes):
+        return petition_id.to_bytes(4, byteorder='big') + msg_bytes
 
     def __handle_batch_chunk(
-        self, client_sock: socket.socket, msg: list, apply_fn, mom: PublisherExchange
+        self, msg: list, apply_fn, mom: PublisherExchange
     ):
         data = msg[2]
         first_record: bytes = data[0]
         last_record: bytes = data[-1]
         if self._game_accumulator:
-            if len(data) == 1 and last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
+            if (
+                len(data) == 1
+                and last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode())
+            ):
                 self._game_accumulator += last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 return
             acumm = self._game_accumulator + first_record
@@ -86,29 +95,34 @@ class Server:
         for record in data:
             apply_fn(record, mom)
 
-    def __handle_games_chunk(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
-        self.__handle_batch_chunk(client_sock, msg, self.__handle_game, mom)
+    def __handle_games_chunk(self, msg: list, mom: PublisherExchange):
+        self.__handle_batch_chunk(msg, self.__handle_game, mom)
 
-    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
-        self.__handle_batch_chunk(client_sock, msg, self.__handle_review, mom)
+    def __handle_reviews_chunk(self, msg: list, mom: PublisherExchange):
+        self.__handle_batch_chunk(msg, self.__handle_review, mom)
 
-    def __handle_message(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
-        self._handlers[Protocol.code(msg)](client_sock, msg, mom)
+    def __handle_message(self, msg: list, mom: PublisherExchange):
+        self._handlers[Protocol.code(msg)](msg, mom)
 
-    def __handle_client_connection(self, client_sock: socket.socket):
+    def __handle_client_connection(self, client_sock: socket.socket, petition_id: int):
         """
         Read message from a specific client socket and closes the socket
 
         If a problem arises in the communication with the client, the
         client socket will also be closed
         """
-        mom = PublisherExchange('joiner_exchange', sharding_fn=self._sharding)
+        mom = PublisherExchange(
+            'joiner_exchange',
+            sharding_fn=self._sharding,
+            exchange_type=ExchangeType.DIRECT,
+        )
+        self._process_petition_id = petition_id
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value:
                 try:
                     msg = Protocol.recv(client_sock)
-                    self.__handle_message(client_sock, msg, mom)
+                    self.__handle_message(msg, mom)
                 except socket.timeout:
                     continue
         except OSError as e:
