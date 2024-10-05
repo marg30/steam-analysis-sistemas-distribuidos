@@ -4,7 +4,7 @@ import logging
 from multiprocessing import Manager, Barrier, Process, Queue
 
 from src.mom.mom_queue import MOMQueue
-from src.joiner.models import GameInfo, Review, JoinedData
+from src.joiner.models import GameInfo, Review, JoinedData, End
 from src.joiner.storage import GameStorage
 from src.joiner.parser import InputMessageParser
 
@@ -22,7 +22,9 @@ class JoinProcess(Process):
         self._output_queue = output_queue
         self._storage = storage
         self._barrier = barrier
-        self._reviews_started = False
+        self._pending_reviews = []
+        self._last_end_hash = None
+        self._last_end_processed = False
 
     def terminate(self) -> None:
         self._recv_queue.close()
@@ -36,6 +38,8 @@ class JoinProcess(Process):
                 self._handle_game(entity)
             elif isinstance(entity, Review):
                 self._handle_review(entity)
+            elif isinstance(entity, End):
+                self._handle_game_end(entity)
             else:
                 raise ValueError(f"Unknown entity type: {type(entity)}")
 
@@ -43,13 +47,15 @@ class JoinProcess(Process):
         logging.info("Game: %s", game)
         self._storage.save(game)
 
+    def _handle_game_end(self, game_end: End):
+        logging.info("End: %s", game_end)
+        if self._pending_reviews:
+            for review in self._pending_reviews:
+                self._handle_review(review)
+            self._pending_reviews = []
+
     def _handle_review(self, review: Review):
         logging.info("Review: %s", review)
-        if not self._reviews_started:
-            logging.error("Waiting for barrier")
-            self._barrier.wait()
-            self._reviews_started = True
-            logging.error("Barrier released")
         try:
             game_info = self._storage.get_from_review(review)
             joined = JoinedData(game_info, review)
@@ -90,24 +96,45 @@ class Joiner:
         self._input_queue = input_queue
         self._output_queue = output_queue
         self._storage = storage
+        self._pending_reviews = []
+        self._finished_petitions = set()
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
-        self._barrier = Manager().Barrier(max_workers)
-        self._internal_data_queue = Manager().Queue()
-        self._internal_joined_queue = Manager().Queue()
-        self._processes = []
-        for _ in range(max_workers):
-            process = JoinProcess(
-                self._internal_data_queue, storage,
-                self._internal_joined_queue,
-                self._barrier
-            )
-            process.start()
-            self._processes.append(process)
-        sender = OutputSender(self._internal_joined_queue, output_queue)
-        sender.start()
-        self._processes.append(sender)
+        # self._output_dict = Manager().dict()
+        # self._internal_data_queue = Manager().Queue()
+        # self._internal_joined_queue = Manager().Queue()
+        # self._barrier = Barrier(max_workers)
+        # self._processes = []
+        # for _ in range(max_workers):
+        #     process = JoinProcess(
+        #         self._internal_data_queue, storage,
+        #         self._internal_joined_queue,
+        #         self._output_dict,
+        #         self._barrier,
+        #     )
+        #     process.start()
+        #     self._processes.append(process)
+        # sender = OutputSender(self._internal_joined_queue, output_queue)
+        # sender.start()
+        # self._processes.append(sender)
 
+
+    # def run(self):
+    #     """Main loop of the joiner"""
+    #     while self._run:
+    #         with self._input_queue.next() as msg:
+    #             if msg is None:
+    #                 break
+    #             entity = InputMessageParser.parse(msg)
+    #             if entity is not None:
+    #                 if isinstance(entity, GameEnd):
+    #                     entity.hash = random.getrandbits(128)
+    #                     for _ in range(len(self._processes)*3):
+    #                         self._internal_data_queue.put(entity)
+    #                     self._barrier.wait()
+    #                     self._barrier.reset()
+    #                 else:
+    #                     self._internal_data_queue.put(entity)
 
     def run(self):
         """Main loop of the joiner"""
@@ -117,14 +144,45 @@ class Joiner:
                     break
                 entity = InputMessageParser.parse(msg)
                 if entity is not None:
-                    self._internal_data_queue.put(entity)
+                    self._handle(entity)
+
+    def _handle(self, entity):
+        if isinstance(entity, GameInfo):
+            self._handle_game(entity)
+        elif isinstance(entity, Review):
+            self._handle_review(entity)
+        elif isinstance(entity, End):
+            self._handle_end(entity)
+        else:
+            raise ValueError(f"Unknown entity type: {type(entity)}")
+
+
+    def _handle_game(self, game: GameInfo):
+        logging.info("Game: %s", game)
+        self._storage.save(game)
+
+    def _handle_end(self, end: End):
+        logging.info("End: %s", end)
+        self._finished_petitions.add(end.petition_id)
+        if self._pending_reviews:
+            for review in self._pending_reviews:
+                self._handle_review(review)
+            self._pending_reviews = []
+
+    def _handle_review(self, review: Review):
+        logging.info("Review: %s", review)
+        try:
+            game_info = self._storage.get_from_review(review)
+            joined = JoinedData(game_info, review)
+            self._output_queue.send_message(joined.as_bytes())
+        except Exception as e:
+            logging.error("Error joining game and review: %s", e)
 
     def __handle_sigterm(self, _signum, _frame):
         self._run = False
         self._input_queue.close()
         self._output_queue.close()
-        self._barrier.abort()
-        for process in self._processes:
-            process.terminate()
-        for process in self._processes:
-            process.join()
+        # for process in self._processes:
+        #     process.terminate()
+        # for process in self._processes:
+        #     process.join()

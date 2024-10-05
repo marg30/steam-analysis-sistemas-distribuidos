@@ -36,6 +36,20 @@ class BaseData:
         )
 
 @dataclass
+class End:
+    """Class to represent the end of a petition"""
+    petition_id: int
+
+    def as_bytes(self) -> bytes:
+        """Returns the object as a byte array"""
+        return str(self.petition_id).encode()
+
+    @classmethod
+    def from_bytes(cls, data: bytes):
+        """Creates a GameEnd object from a byte array"""
+        return cls(petition_id=int(data))
+
+@dataclass
 class GameInfo(BaseData):
     """Class to represent a game"""
     release_date: str

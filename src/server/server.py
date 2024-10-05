@@ -1,4 +1,5 @@
 import socket
+import enum
 import logging
 import signal
 import sys
@@ -12,6 +13,11 @@ from mom.mom_exchange import PublisherExchange, ExchangeType
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
 
+
+class OutputMessageTypes(enum.Enum):
+    GAME = 0
+    REVIEW = 1
+    END = 2
 
 def msg_sharding(consumers_amount, msg):
     """
@@ -39,11 +45,9 @@ class Server:
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
         }
         self._petition_id = 0
-        self._process_petition_id = 0
         self._game_accumulator = None
         self._review_accumulator = None
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
-        self._games_finished = False
 
     def run(self):
         """
@@ -68,17 +72,19 @@ class Server:
 
     def __handle_game(self, game_bytes):
         print(game_bytes[:20] + game_bytes[-20:])
-        # TODO : unhardcode type
-        self.joiner_exchange.send_message(self.__join_msg_and_petition(self._process_petition_id, 0, game_bytes))
+        self.joiner_exchange.send_message(
+            self.__join_msg_and_petition(
+                self._petition_id, OutputMessageTypes.GAME.value, game_bytes
+            )
+        )
 
     def __handle_review(self, review_bytes):
-        if not self._games_finished:
-            # TODO : send END
-            self._games_finished = True
-
         print(review_bytes[:20] + review_bytes[-20:])
-        # TODO : unhardcode type
-        self.joiner_exchange.send_message(self.__join_msg_and_petition(self._process_petition_id, 1, review_bytes))
+        self.joiner_exchange.send_message(
+            self.__join_msg_and_petition(
+                self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
+            )
+        )
 
     def __join_msg_and_petition(self, petition_id: int, msg_type: int, msg_bytes: bytes):
         return petition_id.to_bytes(4, byteorder='big') + msg_type.to_bytes(1, byteorder='big') + msg_bytes
