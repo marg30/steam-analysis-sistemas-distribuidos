@@ -1,3 +1,4 @@
+
 name: steam-analysis
 networks:
   testing_net:
@@ -26,34 +27,95 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./data:/data
+    - ./sample_data:/data
     depends_on:
       server:
         condition: service_started
+
   server:
     container_name: server
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - JOINERS_AMOUNT=1
+    - JOINER_AMOUNT=4
+
     image: server:latest
     networks:
     - testing_net
     depends_on:
       rabbitmq: 
         condition: service_healthy
-      joiner:
+      joiner1:
         condition: service_started
+      joiner2:
+        condition: service_started
+      joiner3:
+        condition: service_started
+      joiner4:
+        condition: service_started
+
     volumes:
     - ./src/server/config.ini:/config.ini
     links:
       - rabbitmq
-  joiner:
-    container_name: joiner
+
+  joiner1:
+    container_name: joiner1
     entrypoint: python3 -m src.joiner.main
     environment:
       - PYTHONUNBUFFERED=1
-      - INPUT_QUEUE=input_joiner_1
+      - ROUTING_KEY=1
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner2:
+    container_name: joiner2
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=2
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner3:
+    container_name: joiner3
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=3
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner4:
+    container_name: joiner4
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=4
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
     image: joiner:latest

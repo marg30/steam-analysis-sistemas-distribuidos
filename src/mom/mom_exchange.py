@@ -10,8 +10,6 @@ class ExchangeType(Enum):
     TOPIC = 'topic'
 
 
-NO_SHARDING = lambda x: ''
-
 
 class MOMExchange:
     def __init__(self, exchange_name, exchange_type=ExchangeType.FANOUT,
@@ -29,7 +27,7 @@ class MOMExchange:
 
 
 class SuscriberExchange(MOMExchange):
-    def __init__(self, exchange_name, exchange_type=ExchangeType.FANOUT,
+    def __init__(self, exchange_name, exchange_type=ExchangeType.TOPIC,
                  host='rabbitmq', routing_keys=None):
         """
         Initializes the MOMExchange class for RabbitMQ exchange interaction.
@@ -116,9 +114,9 @@ class PublisherExchange(MOMExchange):
     def __init__(
             self,
             exchange_name,
-            exchange_type=ExchangeType.FANOUT,
+            exchange_type=ExchangeType.TOPIC,
             host='rabbitmq',
-            sharding_fn: Optional[callable] = NO_SHARDING
+            sharding_fn: Optional[callable] = None
         ):
         """
         Initializes the MOMExchange class for RabbitMQ exchange interaction.
@@ -137,10 +135,12 @@ class PublisherExchange(MOMExchange):
 
         :param message: The message to publish.
         """
-        self.channel.basic_publish(
-            exchange=self.exchange_name,
-            routing_key=self.sharding_fn(message),
-            body=message,
-            properties=pika.BasicProperties(delivery_mode=2)  # Make the message persistent
-        )
+        params = {
+            "exchange": self.exchange_name,
+            "body": message,
+            "properties": pika.BasicProperties(delivery_mode=2)  # Make the message
+        }
+        if self.sharding_fn:
+            params["routing_key"] = self.sharding_fn(message)
+        self.channel.basic_publish(**params)
         print(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")

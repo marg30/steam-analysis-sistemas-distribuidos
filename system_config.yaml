@@ -1,0 +1,8 @@
+version: 1.0
+general_config:
+  system_name: "Steam Analysis"
+  data_dir: sample_data
+  logging_level: "INFO"
+services_config:
+  joiner:
+    amount: 4
