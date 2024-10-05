@@ -1,12 +1,13 @@
 import socket
 import logging
 import signal
+import sys
 
 from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import MOMExchange, ExchangeMode
+from mom.mom_exchange import PublisherExchange
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
@@ -28,6 +29,7 @@ class Server:
         }
         self._game_accumulator = None
         self._review_accumulator = None
+        self._sharding = lambda message: str((hash(message)%((sys.maxsize+1)*2)%config.joiners_amount)+1)
 
     def run(self):
         """
@@ -49,16 +51,16 @@ class Server:
                 raise
 
 
-    def __handle_game(self, game_bytes, mom: MOMExchange):
+    def __handle_game(self, game_bytes, mom: PublisherExchange):
         print(game_bytes[:20] + game_bytes[-20:])
         mom.send_message(game_bytes)
 
-    def __handle_review(self, review_bytes, mom: MOMExchange):
+    def __handle_review(self, review_bytes, mom: PublisherExchange):
         print(review_bytes[:20] + review_bytes[-20:])
         mom.send_message(review_bytes)
 
     def __handle_batch_chunk(
-        self, client_sock: socket.socket, msg: list, apply_fn, mom: MOMExchange
+        self, client_sock: socket.socket, msg: list, apply_fn, mom: PublisherExchange
     ):
         data = msg[2]
         first_record: bytes = data[0]
@@ -84,13 +86,13 @@ class Server:
         for record in data:
             apply_fn(record, mom)
 
-    def __handle_games_chunk(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+    def __handle_games_chunk(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
         self.__handle_batch_chunk(client_sock, msg, self.__handle_game, mom)
 
-    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+    def __handle_reviews_chunk(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
         self.__handle_batch_chunk(client_sock, msg, self.__handle_review, mom)
 
-    def __handle_message(self, client_sock: socket.socket, msg: list, mom: MOMExchange):
+    def __handle_message(self, client_sock: socket.socket, msg: list, mom: PublisherExchange):
         self._handlers[Protocol.code(msg)](client_sock, msg, mom)
 
     def __handle_client_connection(self, client_sock: socket.socket):
@@ -100,7 +102,7 @@ class Server:
         If a problem arises in the communication with the client, the
         client socket will also be closed
         """
-        mom = MOMExchange('joiner_exchange', mode=ExchangeMode.PUBLISH)
+        mom = PublisherExchange('joiner_exchange', sharding_fn=self._sharding)
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value:

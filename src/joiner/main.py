@@ -4,7 +4,7 @@ from src.joiner.storage import GameStorage
 from src.joiner.utils.cli import JoinerArgumentParser
 from src.joiner.utils.config import JoinerConfig
 from src.mom.mom_queue import MOMQueue
-from src.mom.mom_exchange import MOMExchange, ExchangeMode
+from src.mom.mom_exchange import SuscriberExchange
 from src.joiner.joiner import Joiner
 
 def main():
@@ -13,9 +13,9 @@ def main():
     logging.basicConfig(level=config.logging_level)
     parser = JoinerArgumentParser()
     args = parser.parse_args()
-    input_exchange = MOMExchange(
+    input_exchange = SuscriberExchange(
         "joiner_exchange",
-        ExchangeMode.SUBSCRIBE
+        routing_keys=["1"] # TODO: replace this with config
     )
     #input_mom = MOMQueue(args.input_queue)
     output_mom = MOMQueue(args.output_queue)
