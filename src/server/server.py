@@ -54,19 +54,19 @@ class Server:
                 raise
 
 
-    def __handle_game(self, game_bytes, mom: PublisherExchange):
+    def __handle_game(self, game_bytes):
         print(game_bytes[:20] + game_bytes[-20:])
-        mom.send_message(self.__join_msg_and_petition(self._process_petition_id, game_bytes))
+        self.games_exchange.send_message(self.__join_msg_and_petition(self._process_petition_id, game_bytes))
 
-    def __handle_review(self, review_bytes, mom: PublisherExchange):
+    def __handle_review(self, review_bytes):
         print(review_bytes[:20] + review_bytes[-20:])
-        mom.send_message(self.__join_msg_and_petition(self._process_petition_id, review_bytes))
+        self.reviews_exchange.send_message(self.__join_msg_and_petition(self._process_petition_id, review_bytes))
 
     def __join_msg_and_petition(self, petition_id: int, msg_bytes: bytes):
         return petition_id.to_bytes(4, byteorder='big') + msg_bytes
 
     def __handle_batch_chunk(
-        self, msg: list, apply_fn, mom: PublisherExchange
+        self, msg: list, apply_fn
     ):
         data = msg[2]
         first_record: bytes = data[0]
@@ -85,24 +85,24 @@ class Server:
                 self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
             for record in [acumm] + data[1:last_index]:
-                apply_fn(record, mom)
+                apply_fn(record)
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
             self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
             for record in data[:-1]:
-                apply_fn(record, mom)
+                apply_fn(record)
             return
         for record in data:
-            apply_fn(record, mom)
+            apply_fn(record)
 
-    def __handle_games_chunk(self, msg: list, mom: PublisherExchange):
-        self.__handle_batch_chunk(msg, self.__handle_game, mom)
+    def __handle_games_chunk(self, msg: list):
+        self.__handle_batch_chunk(msg, self.__handle_game)
 
-    def __handle_reviews_chunk(self, msg: list, mom: PublisherExchange):
-        self.__handle_batch_chunk(msg, self.__handle_review, mom)
+    def __handle_reviews_chunk(self, msg: list):
+        self.__handle_batch_chunk(msg, self.__handle_review)
 
-    def __handle_message(self, msg: list, mom: PublisherExchange):
-        self._handlers[Protocol.code(msg)](msg, mom)
+    def __handle_message(self, msg: list):
+        self._handlers[Protocol.code(msg)](msg)
 
     def __handle_client_connection(self, client_sock: socket.socket, petition_id: int):
         """
@@ -111,10 +111,13 @@ class Server:
         If a problem arises in the communication with the client, the
         client socket will also be closed
         """
-        mom = PublisherExchange(
-            'joiner_exchange',
+        self.reviews_exchange = PublisherExchange(
+            'review_joiner_exchange',
             sharding_fn=self._sharding,
             exchange_type=ExchangeType.DIRECT,
+        )
+        self.games_exchange = PublisherExchange(
+            'game_joiner_exchange',
         )
         self._process_petition_id = petition_id
         try:
@@ -122,7 +125,7 @@ class Server:
             while not self._shutdown_flag.value:
                 try:
                     msg = Protocol.recv(client_sock)
-                    self.__handle_message(msg, mom)
+                    self.__handle_message(msg)
                 except socket.timeout:
                     continue
         except OSError as e:

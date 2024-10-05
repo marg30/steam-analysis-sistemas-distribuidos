@@ -17,7 +17,7 @@ class JoinerArgumentParser(ArgumentParser):
         )
         self.add_argument(
             '-i',
-            '--input-key',
+            '--routing-key',
             help='Input queue key',
             type=str,
         )
@@ -31,7 +31,7 @@ class JoinerArgumentParser(ArgumentParser):
     def parse_args(self, *args, **kwargs):
         args = super().parse_args(*args, **kwargs)
         try:
-            args.input_queue = self._check_env(args.input_key, 'INPUT_KEY', 'input-key')
+            args.routing_key = self._check_env(args.routing_key, 'ROUTING_KEY', 'routing-key')
             args.output_queue = self._check_env(args.output_queue, 'OUTPUT_QUEUE', 'output-queue')
         except ArgumentError as err:
             self.error(str(err))
