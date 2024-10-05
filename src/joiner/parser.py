@@ -11,7 +11,7 @@ class InputMessageParser:
         """Parses the input message"""
         try:
             petition_id = int.from_bytes(msg[:4], byteorder='big')
-            data = CsvLineParser().parse_bytes(msg[4:])
+            data = CsvLineParser().parse_bytes(msg[5:])
             return ModelFactory.build(data, petition_id)
         except Exception as e:
             logging.error("Error parsing input message: %s, %s", e, msg)

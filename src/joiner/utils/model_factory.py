@@ -1,6 +1,7 @@
 """Module containing logic and utils to build joiner related entities"""
 from src.joiner.models import GameInfo, Review
 
+# TODO : do not infer type, receive it in build
 class ModelFactory:
     """Factory class to build models"""
 

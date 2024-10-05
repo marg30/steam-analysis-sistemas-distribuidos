@@ -27,7 +27,7 @@ class MOMExchange:
 
 
 class SuscriberExchange(MOMExchange):
-    def __init__(self, exchange_name, exchange_type=ExchangeType.FANOUT,
+    def __init__(self, exchange_name, exchange_type=ExchangeType.TOPIC,
                  host='rabbitmq', routing_keys=None):
         """
         Initializes the MOMExchange class for RabbitMQ exchange interaction.
@@ -114,7 +114,7 @@ class PublisherExchange(MOMExchange):
     def __init__(
             self,
             exchange_name,
-            exchange_type=ExchangeType.FANOUT,
+            exchange_type=ExchangeType.TOPIC,
             host='rabbitmq',
             sharding_fn: Optional[callable] = None
         ):
