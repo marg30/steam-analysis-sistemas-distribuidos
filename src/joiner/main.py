@@ -15,9 +15,8 @@ def main():
     args = parser.parse_args()
     input_exchange = SuscriberExchange(
         "joiner_exchange",
-        routing_keys=["1"] # TODO: replace this with config
+        routing_keys=[args.input_key]
     )
-    #input_mom = MOMQueue(args.input_queue)
     output_mom = MOMQueue(args.output_queue)
     storage = GameStorage(args.data_dir)
     Joiner(

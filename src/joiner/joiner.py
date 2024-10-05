@@ -37,7 +37,7 @@ class JoinProcess(Process):
             elif isinstance(entity, Review):
                 self._handle_review(entity)
             else:
-                raise ValueError("Unknown entity type")
+                raise ValueError(f"Unknown entity type: {type(entity)}")
 
     def _handle_game(self, game: GameInfo):
         logging.info("Game: %s", game)
@@ -115,7 +115,9 @@ class Joiner:
             with self._input_queue.next() as msg:
                 if msg is None:
                     break
-                self._internal_data_queue.put(InputMessageParser.parse(msg))
+                entity = InputMessageParser.parse(msg)
+                if entity is not None:
+                    self._internal_data_queue.put(entity)
 
     def __handle_sigterm(self, _signum, _frame):
         self._run = False
