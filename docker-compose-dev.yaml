@@ -28,19 +28,39 @@ services:
     - ./src/client/config.ini:/config.ini
     - ./data:/data
     depends_on:
-      - server
+      server:
+        condition: service_started
   server:
     container_name: server
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
+    - JOINERS_AMOUNT=1
     image: server:latest
     networks:
     - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+      joiner:
+        condition: service_started
     volumes:
     - ./src/server/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
     links:
       - rabbitmq
+  joiner:
+    container_name: joiner
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - INPUT_QUEUE=input_joiner_1
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini

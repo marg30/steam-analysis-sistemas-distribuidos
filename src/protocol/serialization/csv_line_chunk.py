@@ -16,7 +16,7 @@ class CsvChunkMessage(Message):
         return message_bytes
 
     def decode(self, data_bytes) -> list:
-        return data_bytes.split(SpecialCharset.RECORD_SEPARATOR.value.encode())
+        return list(map(lambda x: x.encode(), data_bytes.decode().split(SpecialCharset.RECORD_SEPARATOR.value)))
 
 class GamesChunkMessage(CsvChunkMessage):
     CODE = MessageTypes.GamesChunk.value
