@@ -2,7 +2,7 @@
 from typing import Any
 import csv
 import logging
-from src.joiner.utils.model_factory import ModelFactory
+from src.joiner.utils.model_factory import ModelFactory, InputMessageTypes
 
 class InputMessageParser:
     """Class that parses an input message"""
@@ -11,8 +11,9 @@ class InputMessageParser:
         """Parses the input message"""
         try:
             petition_id = int.from_bytes(msg[:4], byteorder='big')
+            message_type = InputMessageTypes(int.from_bytes(msg[4:5], byteorder='big'))
             data = CsvLineParser().parse_bytes(msg[5:])
-            return ModelFactory.build(data, petition_id)
+            return ModelFactory.build(data, petition_id, message_type)
         except Exception as e:
             logging.error("Error parsing input message: %s, %s", e, msg)
             return None
