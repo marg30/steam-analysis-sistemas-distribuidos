@@ -3,24 +3,30 @@ import logging
 import json
 import langid
 from multiprocessing import Process
-from models import JoinedData, GameInfoSimplified, ReviewInfoSimplified
+from models import GameInfoSimplified, ReviewInfoSimplified
 from mom.mom_queue import MOMQueue
-from mom.mom_exchange import MOMExchange
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
 
 class Filter(Process):
-    def __init__(self, filter_name, input_type, input_source_name, output_queues_names):
+    def __init__(self, filter_name, input_type, input_source_name, output_type, output_queues_names, exchange_type=None, routing_keys=None):
         """
         Base class for filters.
         :param filter_name: Name of the filter (e.g., 'genre', 'year', etc.).
         :param input_type: Type of input (queue or exchange).
         :param input_source_name: Name of the input source (queue or exchange).
+        :param output_type: Type of output (queue or exchange).
         :param output_queues_names: List of output queue names.
+        :param exchange_type: Type of exchange (for publishers and subscribers).
+        :param routing_keys: Optional list of routing keys for subscribers.
         """
         super().__init__()
         self.filter_name = filter_name
         self.input_type = input_type
         self.input_source_name = input_source_name
+        self.output_type = output_type
         self.output_queues_names = output_queues_names
+        self.exchange_type = exchange_type
+        self.routing_keys = routing_keys
         self._run = True
         self._input_source = None
         self.output_queues = []
@@ -42,8 +48,11 @@ class Filter(Process):
         """
         Main process loop for receiving and processing messages.
         """
+        # Create input source (queue or exchange)
         self._input_source = self._create_input_source()
-        self.output_queues = [MOMQueue(queue) for queue in self.output_queues_names]
+        
+        # Create output sources (queues or exchanges)
+        self.output_queues = [self._create_output_source(output_name) for output_name in self.output_queues_names]
 
         logging.info(f"Starting {self.filter_name} filter...")
         while self._run:
@@ -54,14 +63,25 @@ class Filter(Process):
 
     def _create_input_source(self):
         """
-        Factory method to create either a MOMQueue or MOMExchange based on the input type.
+        Create input source (either a MOMQueue or SuscriberExchange) based on the input type.
         """
         if self.input_type == "queue":
             return MOMQueue(self.input_source_name)
         elif self.input_type == "exchange":
-            return MOMExchange(self.input_source_name)
+            return SuscriberExchange(self.input_source_name, exchange_type=self.exchange_type, routing_keys=self.routing_keys)
         else:
             raise ValueError(f"Unknown input type: {self.input_type}")
+
+    def _create_output_source(self, output_name):
+        """
+        Create output source (either a MOMQueue or PublisherExchange) based on the output type.
+        """
+        if self.output_type == "queue":
+            return MOMQueue(output_name)
+        elif self.output_type == "exchange":
+            return PublisherExchange(output_name, exchange_type=self.exchange_type)
+        else:
+            raise ValueError(f"Unknown output type: {self.output_type}")
 
 class GenreFilter(Filter):
     def _process_data(self, serialized_data):
@@ -100,8 +120,8 @@ class YearFilter(Filter):
 
 
 class SentimentFilter(Filter):
-    def __init__(self, filter_name, input_type, input_source_name, output_queues_names):
-        super().__init__(filter_name, input_type, input_source_name, output_queues_names)
+    def __init__(self, filter_name, input_type, input_source_name, output_type, output_queues_names):
+        super().__init__(filter_name, input_type, input_source_name, output_type, output_queues_names)
 
     def _process_data(self, serialized_data):
         data = json.loads(serialized_data)
@@ -125,8 +145,8 @@ class SentimentFilter(Filter):
         return 'Shooter' in data.genres
 
 class LanguageFilter(Filter):
-    def __init__(self, filter_name, input_type, input_source_name, output_queues_names):
-        super().__init__(filter_name, input_type, input_source_name, output_queues_names)
+    def __init__(self, filter_name, input_type, input_source_name, output_type, output_queues_names):
+        super().__init__(filter_name, input_type, input_source_name, output_type, output_queues_names)
 
     def _process_data(self, serialized_data):
         data = json.loads(serialized_data)

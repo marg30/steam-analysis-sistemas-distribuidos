@@ -10,7 +10,6 @@ def main():
     logging.basicConfig(level=config.logging_level)
     parser = FilterArgumentParser()
     args = parser.parse_args()
-    print(args)
     manager = FilterManager(config, args)
     manager.setup_filters()
     manager.start_filters()
