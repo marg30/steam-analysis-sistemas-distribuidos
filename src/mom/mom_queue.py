@@ -11,7 +11,7 @@ class MOMQueue:
         :param host: The RabbitMQ server host (default is 'rabbitmq')
         """
         self.queue_name = queue_name
-        self.connection = pika.BlockingConnection(pika.ConnectionParameters(host=host))
+        self.connection = self.connect_to_rabbitmq(host)
         self.channel = self.connection.channel()
         self.channel.queue_declare(queue=self.queue_name, durable=True)
         self.current_message = None
@@ -29,6 +29,24 @@ class MOMQueue:
             body=message,
             properties=pika.BasicProperties(delivery_mode=2))  # Make message persistent
         print(f"[MOMQueue] Sent: {message} to {self.queue_name}")
+
+    def connect_to_rabbitmq(self, host, heartbeat=600):
+        """
+        Establishes a connection to RabbitMQ.
+
+        :param host: The RabbitMQ host.
+        :param heartbeat: The RabbitMQ heartbeat interval.
+        :return: A BlockingConnection object.
+        """
+        credentials = pika.PlainCredentials('guest', 'guest')
+        
+        parameters = pika.ConnectionParameters(
+            host=host,
+            credentials=credentials,
+            heartbeat=heartbeat
+        )
+        return pika.BlockingConnection(parameters)
+
 
     def receive_messages(self, user_callback):
         """
