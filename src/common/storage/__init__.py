@@ -1,0 +1,27 @@
+"""Module containing logic to store and retrieve GameInfo objects"""
+from pathlib import Path
+from typing import Callable
+try:
+    from sharding import ShardManager, Storageable
+    from key import StorageKeys
+except ImportError:
+    from src.common.storage.sharding import ShardManager, Storageable
+    from src.common.storage.key import StorageKeys
+
+class Storage:
+    """Object to store and retrieve objects to/from a storage"""
+    # TODO: This class could receive a Lock object to
+    #       ensure that only one process is writing to the storage
+    def __init__(self, storage_path: Path, load_fn: Callable[[bytes], Storageable]):
+        self.storage_path = storage_path
+        self.shard_manager = ShardManager(storage_path)
+        self.load_fn = load_fn
+
+    def save(self, keys: StorageKeys, data: Storageable):
+        """Saves an object"""
+        self.shard_manager.store(keys, data)
+
+    def get(self, keys: StorageKeys) -> Storageable:
+        """Retrieves a GameInfo object from a Review object"""
+        data = self.shard_manager.load(keys)
+        return self.load_fn(data)

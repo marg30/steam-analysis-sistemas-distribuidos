@@ -1,10 +1,11 @@
 """Module that contains the joiner process"""
 import signal
 import logging
+import json
 
 from src.mom.mom_queue import MOMQueue
 from src.joiner.models import GameInfo, Review, JoinedData, End
-from src.joiner.storage import GameStorage
+from src.joiner.storage.game_storage import GameStorage
 from src.joiner.parser import InputMessageParser
 
 
@@ -47,7 +48,7 @@ class Joiner:
 
     def _handle_game(self, game: GameInfo):
         logging.info("Game: %s", game)
-        self._storage.save(game)
+        self._storage.save_game(game)
 
     def _handle_end(self, end: End):
         logging.info("End: %s", end)
@@ -62,7 +63,8 @@ class Joiner:
         try:
             game_info = self._storage.get_from_review(review)
             joined = JoinedData(game_info, review)
-            self._output_queue.send_message(joined.as_bytes())
+            data = joined.dict()
+            self._output_queue.send_message(json.dumps(data))
         except Exception as e:
             logging.error("Error joining game and review: %s", e)
 
