@@ -1,12 +1,6 @@
 import logging
 from filter import GenreFilter, YearFilter, SentimentFilter, LanguageFilter
-from mom.mom_queue import MOMQueue
 from utils.config import FilterConfig
-from utils.parser import FilterArgumentParser
-from models import JoinedData, GameInfo, Review
-import random
-from datetime import datetime
-import time
 import signal
 
 GENRE_FILTER = 'genre'
@@ -69,42 +63,11 @@ class FilterManager:
             filter_process.terminate()
             filter_process.join()
 
-    def generate_random_date(self):
-        start_date = datetime(2010, 1, 1)
-        end_date = datetime(2019, 1, 1)
-        random_date = start_date + (end_date - start_date) * random.random()
-        return random_date.strftime("%b %d, %Y")
-
-
-    def generate_random_game(self):
-        genres = ["shooter", "action", "indie"]
-        date = self.generate_random_date()
-        id = random.randint(1, 1000)
-        return GameInfo(1, id, f"Game_{id}", date, [random.choice(genres)], random.randint(1, 1000), ['Windows'])
-
-    def generate_random_review(self, app_id, name):
-        scores = [1, -1]
-        return Review(
-            1,
-            app_id, 
-            name,
-            f"Review_{random.randint(1, 1000)}",
-            random.choice(scores)
-        )
-
     def run(self):
         """Main loop of the filter manager"""
         try:
-            queue = MOMQueue('input_queue_1')
             while self._run:
-                for i in range(2000):
-                    game = self.generate_random_game()
-                    review = self.generate_random_review(game.app_id, game.name)
-                    data = JoinedData(game, review)
-                    # print(data.__dict__)
-                    queue.send_message(data.as_bytes())
-                time.sleep(30)
-
+                pass
         except KeyboardInterrupt:
             logging.info("Shutting down filters...")
             self.stop_filters()

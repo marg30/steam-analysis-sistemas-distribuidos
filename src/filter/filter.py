@@ -1,5 +1,6 @@
 import signal
 import logging
+import json
 import langid
 from multiprocessing import Process
 from models import JoinedData, GameInfoSimplified, ReviewInfoSimplified
@@ -64,31 +65,34 @@ class Filter(Process):
 
 class GenreFilter(Filter):
     def _process_data(self, serialized_data):
-        joined_data = JoinedData.from_bytes(serialized_data)
+        joined_data = json.loads(serialized_data)
         logging.info(f"Processing data in GenreFilter: {joined_data}")
-        
+        logging.info(f"GenreFilter has indie? {'Indie' in joined_data['genres']}")
         self._send_year_message(joined_data)
         self._send_sentiment_message(joined_data)
 
     def _send_year_message(self, joined_data):
         """Send a year message if the genre is indie."""
-        if 'indie' in joined_data.game.genres:
-            year_message = GameInfoSimplified.from_game(joined_data.game)
-            self.output_queues[0].send_message(year_message.as_bytes())
+        if 'Indie' in joined_data['genres']:
+            logging.info(f"GenreFilter has indie!")
+            year_message = GameInfoSimplified.from_dict(joined_data)
+            self.output_queues[0].send_message(json.dumps(year_message.__dict__))
 
     def _send_sentiment_message(self, joined_data):
         """Send a sentiment message for indie or shooter genres."""
-        if any(genre in joined_data.game.genres for genre in ['indie', 'shooter']):
-            sentiment_message = ReviewInfoSimplified.from_review(joined_data.review, joined_data.game.genres)
-            self.output_queues[1].send_message(sentiment_message.as_bytes())
+        if any(genre in joined_data['genres'] for genre in ['Indie', 'Shooter']):
+            logging.info(f"GenreFilter has indie or shooter!")
+            sentiment_message = ReviewInfoSimplified.from_dict(joined_data)
+            self.output_queues[1].send_message(json.dumps(sentiment_message.__dict__))
 
 
 class YearFilter(Filter):
     def _process_data(self, serialized_data):
-        data = GameInfoSimplified.from_bytes(serialized_data)
+        data = json.loads(serialized_data)
+        game_info = GameInfoSimplified.from_dict(data)
         logging.info(f"Processing data in YearFilter: {data}")
-        if self._is_from_10s_decade(data.release_date):
-            self.output_queues[0].send_message(data.as_bytes())
+        if self._is_from_10s_decade(game_info.release_date):
+            self.output_queues[0].send_message(serialized_data)
 
     def _is_from_10s_decade(self, release_data):
         year = int(release_data.split(',')[-1])
@@ -100,34 +104,36 @@ class SentimentFilter(Filter):
         super().__init__(filter_name, input_type, input_source_name, output_queues_names)
 
     def _process_data(self, serialized_data):
-        data = ReviewInfoSimplified.from_bytes(serialized_data)
+        data = json.loads(serialized_data)
+        review_info = ReviewInfoSimplified.from_dict(data)
         logging.info(f"Processing data in SentimentFilter: {data}")
-        
-        if self._is_positive(data) and self._is_indie(data):
-            self.output_queues[0].send_message(data.as_bytes())
-        elif not self._is_positive(data) and self._is_shooter(data):
-            self.output_queues[1].send_message(data.as_bytes())
-            self.output_queues[2].send_message(data.as_bytes())
+    
+        if self._is_positive(review_info) and self._is_indie(review_info):
+            self.output_queues[0].send_message(serialized_data)
+        elif not self._is_positive(review_info) and self._is_shooter(review_info):
+            self.output_queues[1].send_message(serialized_data)
+            self.output_queues[2].send_message(serialized_data)
 
 
     def _is_positive(self, data):
         return data.score > 0
     
     def _is_indie(self, data):
-        return 'indie' in data.genres
+        return 'Indie' in data.genres
     
     def _is_shooter(self, data):
-        return 'shooter' in data.genres
+        return 'Shooter' in data.genres
 
 class LanguageFilter(Filter):
     def __init__(self, filter_name, input_type, input_source_name, output_queues_names):
         super().__init__(filter_name, input_type, input_source_name, output_queues_names)
 
     def _process_data(self, serialized_data):
-        data = ReviewInfoSimplified.from_bytes(serialized_data)
+        data = json.loads(serialized_data)
+        review_info = ReviewInfoSimplified.from_dict(data)
         logging.info(f"Processing data in LanguageFilter: {data}")
-        if self._is_english_lang(data.review_text):
-            self.output_queues[0].send_message(data.as_bytes())
+        if self._is_english_lang(review_info.review_text):
+            self.output_queues[0].send_message(serialized_data)
 
     def _is_english_lang(self, text):
         language, _ = langid.classify(text)

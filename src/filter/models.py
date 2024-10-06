@@ -76,6 +76,18 @@ class GameInfo(BaseData):
             platforms=platforms
         )
 
+    def dict(self):
+        """Returns the object as a dictionary"""
+        return {
+            'petition_id': self.petition_id,
+            'app_id': self.app_id,
+            'release_date': self.release_date,
+            'genres': self.genres,
+            'average_playtime': self.average_playtime,
+            'review_text': self.review_text,
+            'score': self.score
+        }
+
 @dataclass
 class Review(BaseData):
     """Class to represent a review"""
@@ -108,24 +120,28 @@ class Review(BaseData):
 class JoinedData:
     """Class to represent a GameInfo object and a Review object joined"""
     def __init__(self, game: GameInfo, review: Review):
-        self.game = game
-        self.review = review
+        self.petition_id = game.petition_id
+        self.app_id = game.app_id
+        self.name = game.name
+        self.release_date = game.release_date
+        self.genres = game.genres
+        self.average_playtime = game.average_playtime
+        self.review_text = review.review_text
+        self.score = review.score
 
-    def __str__(self) -> str:
-        return f"{self.game.name} - {self.review.score}"
+    def dict(self):
+        """Returns the object as a dictionary"""
+        return {
+            'petition_id': self.petition_id,
+            'app_id': self.app_id,
+            'name': self.name,
+            'release_date': self.release_date,
+            'genres': self.genres,
+            'average_playtime': self.average_playtime,
+            'review_text': self.review_text,
+            'score': self.score
+        }
 
-    def as_bytes(self) -> bytes:
-        """Returns the object as a byte array"""
-        return self.game.as_bytes() + DATASET_SEPARATOR + self.review.as_bytes()
-
-    @classmethod
-    def from_bytes(cls, data: bytes) -> 'JoinedData':
-        """Creates a JoinedData object from a byte array"""
-        fields = data.split(DATASET_SEPARATOR)
-        game = GameInfo.from_bytes(fields[0])
-        review = Review.from_bytes(fields[1])
-        return cls(game, review)
-    
 @dataclass
 class GameInfoSimplified(BaseData):
     """Message from the Genre Filter to the Year Filter."""
@@ -158,14 +174,14 @@ class GameInfoSimplified(BaseData):
         )
     
     @classmethod
-    def from_game(cls, game: GameInfo) -> 'GameInfoSimplified':
-        """Create a GameInfoSimplified object from a GameInfo object."""
+    def from_dict(cls, data: dict) -> 'GameInfoSimplified':
+        """Create a GameInfoSimplified object from a dictionary."""
         return cls(
-            petition_id=game.petition_id,
-            app_id=game.app_id,
-            name=game.name,
-            release_date=game.release_date,
-            average_playtime=game.average_playtime
+            petition_id=data['petition_id'],
+            app_id=data['app_id'],
+            name=data['name'],
+            release_date=data['release_date'],
+            average_playtime=data['average_playtime']
         )
     
 @dataclass
@@ -215,4 +231,16 @@ class ReviewInfoSimplified(BaseData):
             review_text=review.review_text,
             genres=genres,
             score=review.score
+        )
+    
+    @classmethod
+    def from_dict(cls, data: dict) -> 'ReviewInfoSimplified':
+        """Create a ReviewInfoSimplified object from a dictionary."""
+        return cls(
+            petition_id=data['petition_id'],
+            app_id=data['app_id'],
+            name=data['name'],
+            review_text=data['review_text'],
+            score=data['score'],
+            genres=data['genres']
         )
