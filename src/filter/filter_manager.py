@@ -1,8 +1,8 @@
 import logging
 from filter import GenreFilter, YearFilter, SentimentFilter, LanguageFilter
 from mom.mom_queue import MOMQueue
-from mom.mom_exchange import MOMExchange
 from utils.config import FilterConfig
+from utils.parser import FilterArgumentParser
 from models import JoinedData, GameInfo, Review
 import random
 from datetime import datetime
@@ -17,22 +17,25 @@ FILTER_TYPES = [GENRE_FILTER, YEAR_FILTER, SENTIMENT_FILTER, LANGUAGE_FILTER]
 
 
 class FilterManager:
-    def __init__(self, config: FilterConfig):
+    def __init__(self, config: FilterConfig, args):
         self.config = config
         self._run = True
+        self.args = args
         self.filters = []
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def setup_filters(self):
-        """Reads the config and sets up the filters with multiple output queues."""
+        """Sets up the filters with multiple output queues."""
         for filter_type in FILTER_TYPES:
             count = self.config.get_filter_count(filter_type)
-            input_type = self.config.get_input_type(filter_type)
-            output_queues_names = [queue for queue in self.config.get_output_queues(filter_type)]
-            # Create the filters based on the config
+
+            input_type = getattr(self.args, f"{filter_type}_input_type")
+            input_source_name = getattr(self.args, f"{filter_type}_input_queue")
+            output_queues_names = getattr(self.args, f"{filter_type}_output_queues").split(',')
+            
+            logging.info(f"Setting up {filter_type} filter with input: {input_source_name} and outputs: {output_queues_names}")
+            
             for _ in range(count):
-                input_source_name = self.config.get_input_name(filter_type)
-                logging.info(filter_type, input_source_name, output_queues_names)
                 filter_process = self.create_filter(filter_type, input_type, input_source_name, output_queues_names)
                 self.filters.append(filter_process)
 
