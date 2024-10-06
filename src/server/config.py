@@ -3,6 +3,7 @@ from common.config import BaseConfig
 PORT_KEY="PORT"
 LISTEN_BACKLOG_KEY="LISTEN_BACKLOG"
 LOGGING_LEVEL_KEY="LOGGING_LEVEL"
+JOINERS_AMOUNT_KEY="JOINER_AMOUNT"
 
 class ServerConfig(BaseConfig):
 
@@ -11,3 +12,4 @@ class ServerConfig(BaseConfig):
         self.port = int(self.read(PORT_KEY))
         self.listen_backlog = int(self.read(LISTEN_BACKLOG_KEY))
         self.logging_level = self.read(LOGGING_LEVEL_KEY)
+        self.joiners_amount = int(self.read(JOINERS_AMOUNT_KEY))
