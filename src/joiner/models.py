@@ -72,6 +72,7 @@ class JoinedData:
     def __init__(self, game: GameInfo, review: Review):
         self.petition_id = game.petition_id
         self.app_id = game.app_id
+        self.name=game.name,
         self.release_date = game.release_date
         self.genres = game.genres
         self.average_playtime = game.average_playtime
@@ -83,6 +84,7 @@ class JoinedData:
         return {
             'petition_id': self.petition_id,
             'app_id': self.app_id,
+            'name': self.name,
             'release_date': self.release_date,
             'genres': self.genres,
             'average_playtime': self.average_playtime,
