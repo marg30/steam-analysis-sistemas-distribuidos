@@ -23,3 +23,19 @@ class GamesChunkMessage(CsvChunkMessage):
 
 class ReviewsChunkMessage(CsvChunkMessage):
     CODE = MessageTypes.ReviewsChunk.value
+
+class EndMessage(Message):
+    CODE = MessageTypes.End.value
+
+    @classmethod
+    def encode(cls, *args, **kwargs) -> bytearray:
+        message_bytes = bytearray()
+        message_bytes.extend(cls.CODE)
+        data = "END".encode()
+        data_len = len(data).to_bytes(5,"big")
+        message_bytes.extend(data_len)
+        message_bytes.extend(data)
+        return message_bytes
+
+    def decode(self, data_bytes) -> tuple:
+        return data_bytes

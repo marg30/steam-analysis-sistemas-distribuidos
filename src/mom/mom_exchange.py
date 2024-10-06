@@ -129,7 +129,7 @@ class PublisherExchange(MOMExchange):
         super().__init__(exchange_name, exchange_type, host)
         self.sharding_fn = sharding_fn
 
-    def send_message(self, message):
+    def send_message(self, message, routing_key=None):
         """
         Publishes a message to the exchange.
 
@@ -140,7 +140,9 @@ class PublisherExchange(MOMExchange):
             "body": message,
             "properties": pika.BasicProperties(delivery_mode=2)  # Make the message
         }
-        if self.sharding_fn:
+        if routing_key:
+            params["routing_key"] = routing_key
+        elif self.sharding_fn:
             params["routing_key"] = self.sharding_fn(message)
         self.channel.basic_publish(**params)
         print(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")

@@ -27,12 +27,19 @@ class JoinerArgumentParser(ArgumentParser):
             help='Output queue name',
             type=str,
         )
+        self.add_argument(
+            '-p',
+            '--pre-amount',
+            help='Amount of previous processes',
+            type=int,
+        )
 
     def parse_args(self, *args, **kwargs):
         args = super().parse_args(*args, **kwargs)
         try:
             args.routing_key = self._check_env(args.routing_key, 'ROUTING_KEY', 'routing-key')
             args.output_queue = self._check_env(args.output_queue, 'OUTPUT_QUEUE', 'output-queue')
+            args.pre_amount = self._check_env(args.pre_amount, 'PRE_AMOUNT', 'pre-amount')
         except ArgumentError as err:
             self.error(str(err))
         return args

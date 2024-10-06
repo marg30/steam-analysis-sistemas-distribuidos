@@ -16,6 +16,7 @@ def main():
         args.routing_key,
         args.output_queue,
         args.data_dir,
+        int(args.pre_amount),
     ).run()
 
 if __name__ == "__main__":
