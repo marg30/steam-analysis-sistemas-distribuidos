@@ -25,27 +25,29 @@ class FilterManager:
 
             input_type = getattr(self.args, f"{filter_type}_input_type")
             input_source_name = getattr(self.args, f"{filter_type}_input_queue")
+            routing_keys = getattr(self.args, f"{filter_type}_routing_key")
+            exchange_type = getattr(self.args, f"{filter_type}_exchange_type")
             output_type = getattr(self.args, f"{filter_type}_output_type")
             output_queues_names = getattr(self.args, f"{filter_type}_output_queues").split(',')
             
             logging.info(f"Setting up {filter_type} filter with input: {input_source_name} and outputs: {output_queues_names}")
             
             for _ in range(count):
-                filter_process = self.create_filter(filter_type, input_type, input_source_name, output_type, output_queues_names)
+                filter_process = self.create_filter(filter_type, input_type, input_source_name, output_type, output_queues_names, exchange_type, routing_keys)
                 self.filters.append(filter_process)
 
-    def create_filter(self, filter_type, input_type, input_source_name, output_type, output_queues_names):
+    def create_filter(self, filter_type, input_type, input_source_name, output_type, output_queues_names, exchange_type, routing_keys):
         """
         Factory method to create filters based on filter type.
         """
         if filter_type == GENRE_FILTER:
-            return GenreFilter(filter_name=GENRE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names)
+            return GenreFilter(filter_name=GENRE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
         elif filter_type == YEAR_FILTER:
-            return YearFilter(filter_name=YEAR_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names)
+            return YearFilter(filter_name=YEAR_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
         elif filter_type == SENTIMENT_FILTER:
-            return SentimentFilter(filter_name=SENTIMENT_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names)
+            return SentimentFilter(filter_name=SENTIMENT_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
         elif filter_type == LANGUAGE_FILTER:
-            return LanguageFilter(filter_name=LANGUAGE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names)
+            return LanguageFilter(filter_name=LANGUAGE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 

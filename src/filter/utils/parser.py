@@ -39,6 +39,24 @@ class FilterArgumentParser(ArgumentParser):
                 default=os.getenv(f'{upper_filter_name}_FILTER_INPUT_NAME')
             )
 
+            # Add routing key argument
+            self.add_argument(
+                f'-{filter_name[0]}r', 
+                f'--{filter_name}-routing-key',
+                help=f'Routing key for {filter_name.capitalize()} filter',
+                type=str,
+                default=os.getenv(f'{upper_filter_name}_FILTER_ROUTING_KEY', '')
+            )
+
+            # Add exchange type argument
+            self.add_argument(
+                f'-{filter_name[0]}e', 
+                f'--{filter_name}-exchange-type',
+                help=f'Exchange type for {filter_name.capitalize()} filter',
+                type=str,
+                default=os.getenv(f'{upper_filter_name}_FILTER_EXCHANGE_TYPE', '')
+            )
+
             # Add output type argument
             self.add_argument(
                 f'-{filter_name[0]}ot', 
@@ -78,6 +96,16 @@ class FilterArgumentParser(ArgumentParser):
                                     f"{upper_filter_name}_FILTER_INPUT_NAME", 
                                     f"{filter_name}-input-queue"))
 
+            setattr(args, f"{filter_name}_routing_key", 
+                    self._check_env(getattr(args, f"{filter_name}_routing_key"), 
+                                    f"{upper_filter_name}_FILTER_ROUTING-KEY", 
+                                    f"{filter_name}-routing-key"))
+            
+            setattr(args, f"{filter_name}_exchange_type", 
+                    self._check_env(getattr(args, f"{filter_name}_exchange_type"), 
+                                    f"{upper_filter_name}_FILTER_EXCHANGE_TYPE", 
+                                    f"{filter_name}-exchange-type"))
+            
             setattr(args, f"{filter_name}_output_type", 
                     self._check_env(getattr(args, f"{filter_name}_output_type"), 
                                     f"{upper_filter_name}_FILTER_OUTPUT_TYPE", 

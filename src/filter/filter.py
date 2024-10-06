@@ -120,9 +120,6 @@ class YearFilter(Filter):
 
 
 class SentimentFilter(Filter):
-    def __init__(self, filter_name, input_type, input_source_name, output_type, output_queues_names):
-        super().__init__(filter_name, input_type, input_source_name, output_type, output_queues_names)
-
     def _process_data(self, serialized_data):
         data = json.loads(serialized_data)
         review_info = ReviewInfoSimplified.from_dict(data)
@@ -145,9 +142,6 @@ class SentimentFilter(Filter):
         return 'Shooter' in data.genres
 
 class LanguageFilter(Filter):
-    def __init__(self, filter_name, input_type, input_source_name, output_type, output_queues_names):
-        super().__init__(filter_name, input_type, input_source_name, output_type, output_queues_names)
-
     def _process_data(self, serialized_data):
         data = json.loads(serialized_data)
         review_info = ReviewInfoSimplified.from_dict(data)
