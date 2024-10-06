@@ -79,6 +79,7 @@ class Server:
         )
 
     def __handle_review(self, review_bytes):
+        print("Sending review")
         print(review_bytes[:20] + review_bytes[-20:])
         self.joiner_exchange.send_message(
             self.__join_msg_and_petition(
