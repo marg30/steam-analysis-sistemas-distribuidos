@@ -65,6 +65,7 @@ BASE_JOINER = """
       - ROUTING_KEY={id}
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
+      - PRE_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net
