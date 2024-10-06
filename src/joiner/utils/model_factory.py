@@ -23,7 +23,7 @@ class ModelFactory:
         if message_type == InputMessageTypes.REVIEW:
             return self._review_builder
         if message_type == InputMessageTypes.END:
-            return lambda data, petition_id: End(petition_id, int(data[0]))
+            return self._end_builder
         raise ValueError(f"Unknown message type: {message_type}")
 
     def _game_builder(self, data: list, petition_id: int):
@@ -53,3 +53,6 @@ class ModelFactory:
             review_text=review_text,
             score=score,
         )
+
+    def _end_builder(self, data: list, petition_id: int):
+        return End(petition_id, data[0])

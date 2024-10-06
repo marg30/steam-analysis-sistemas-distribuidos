@@ -115,6 +115,7 @@ services:
       - ROUTING_KEY=1
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
+      - PRE_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net
@@ -132,6 +133,7 @@ services:
       - ROUTING_KEY=2
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
+      - PRE_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net
@@ -149,6 +151,7 @@ services:
       - ROUTING_KEY=3
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
+      - PRE_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net
@@ -166,6 +169,7 @@ services:
       - ROUTING_KEY=4
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
+      - PRE_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net

@@ -43,11 +43,14 @@ class Server:
         self._handlers = {
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
+            MessageTypes.End.value: self.__handle_end,
         }
         self._petition_id = 0
         self._game_accumulator = None
         self._review_accumulator = None
+        self._joiners_amount = config.joiners_amount
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
+        self._processed = {}
 
     def run(self):
         """
@@ -71,21 +74,31 @@ class Server:
 
 
     def __handle_game(self, game_bytes):
-        print(game_bytes[:20] + game_bytes[-20:])
-        self.joiner_exchange.send_message(
-            self.__join_msg_and_petition(
-                self._petition_id, OutputMessageTypes.GAME.value, game_bytes
-            )
+        msg = self.__join_msg_and_petition(
+            self._petition_id, OutputMessageTypes.GAME.value, game_bytes
         )
+        shard = self._sharding(msg)
+        self.joiner_exchange.send_message(msg, routing_key=shard)
+        self._processed[shard] = self._processed.get(shard, 0) + 1
 
     def __handle_review(self, review_bytes):
-        print("Sending review")
-        print(review_bytes[:20] + review_bytes[-20:])
-        self.joiner_exchange.send_message(
-            self.__join_msg_and_petition(
-                self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
-            )
+        msg = self.__join_msg_and_petition(
+            self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
         )
+        shard = self._sharding(msg)
+        self.joiner_exchange.send_message(msg, routing_key=shard)
+        self._processed[shard] = self._processed.get(shard, 0) + 1
+
+    def __handle_end(self, _):
+        for i in range(1, self._joiners_amount + 1):
+            # TODO: change & unhardcode
+            processed = self._processed[str(i)] + self._processed['games']
+            self.joiner_exchange.send_message(
+                self.__join_msg_and_petition(
+                    self._petition_id, OutputMessageTypes.END.value, processed.to_bytes(4, byteorder='big')
+                ),
+                routing_key=str(i),
+            )
 
     def __join_msg_and_petition(self, petition_id: int, msg_type: int, msg_bytes: bytes):
         return petition_id.to_bytes(4, byteorder='big') + msg_type.to_bytes(1, byteorder='big') + msg_bytes
@@ -110,15 +123,18 @@ class Server:
                 self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
             for record in [acumm] + data[1:last_index]:
-                apply_fn(record)
+                if record:
+                    apply_fn(record)
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
             self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
             for record in data[:-1]:
-                apply_fn(record)
+                if record:
+                    apply_fn(record)
             return
         for record in data:
-            apply_fn(record)
+            if record:
+                apply_fn(record)
 
     def __handle_games_chunk(self, msg: list):
         self.__handle_batch_chunk(msg, self.__handle_game)

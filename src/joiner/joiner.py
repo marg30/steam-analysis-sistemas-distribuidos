@@ -1,29 +1,51 @@
 """Module that contains the joiner process"""
-import signal
+from collections import defaultdict
 import logging
+import math
 import json
+from multiprocessing import Process, Pipe
 
+from src.mom.mom_exchange import SuscriberExchange
 from src.mom.mom_queue import MOMQueue
 from src.joiner.models import GameInfo, Review, JoinedData, End
 from src.joiner.storage.game_storage import GameStorage
 from src.joiner.parser import InputMessageParser
 
 
-class Joiner:
+class Joiner(Process):
     """Class that represents the process that joins games and reviews"""
     def __init__(
         self,
-        input_queue: MOMQueue,
-        output_queue: MOMQueue,
-        storage: GameStorage,
+        routing_key: str,
+        output_name: str,
+        data_dir: str,
+        pre_amount: int,
+        pipe: Pipe,
     ):
+        super().__init__()
         self._run = True
-        self._input_queue = input_queue
-        self._output_queue = output_queue
-        self._storage = storage
-        self._pending_reviews = []
-        self._finished_petitions = set()
-        signal.signal(signal.SIGTERM, self.__handle_sigterm)
+        self._input_queue = SuscriberExchange(
+            "joiner_exchange",
+            routing_keys=["games", routing_key],
+        )
+        self._output_queue = MOMQueue(output_name)
+        self._storage = GameStorage(data_dir)
+        self.pipe = pipe
+
+        # END handle related variables
+        self._processed = defaultdict(int)
+        self._previous_processes_amount = pre_amount
+        self._to_process = defaultdict(lambda: math.inf)
+        self._to_forward = defaultdict(int)
+        self._ends_received = defaultdict(int)
+        self._ends_sent = set()
+
+    def terminate(self) -> None:
+        self._run = False
+        self._input_queue.close()
+        self._output_queue.close()
+        self.pipe.close()
+        return super().terminate()
 
     def run(self):
         """Main loop of the joiner"""
@@ -34,6 +56,7 @@ class Joiner:
                 entity = InputMessageParser.parse(msg)
                 if entity is not None:
                     self._handle(entity)
+
 
     def _handle(self, entity):
         if isinstance(entity, GameInfo):
@@ -48,27 +71,34 @@ class Joiner:
 
     def _handle_game(self, game: GameInfo):
         logging.info("Game: %s", game)
+        self._processed[game.petition_id] += 1
         self._storage.save_game(game)
 
     def _handle_end(self, end: End):
         logging.info("End: %s", end)
-        self._finished_petitions.add(end.petition_id)
-        if self._pending_reviews:
-            for review in self._pending_reviews:
-                self._handle_review(review)
-            self._pending_reviews = []
+        self._to_process[end.petition_id] = end.processed_records
+        self._ends_received[end.petition_id] += 1
+        self._check_and_handle_petition_finish(end.petition_id)
 
     def _handle_review(self, review: Review):
         logging.info("Review: %s", review)
+        self._processed[review.petition_id] += 1
         try:
             game_info = self._storage.get_from_review(review)
             joined = JoinedData(game_info, review)
             data = joined.dict()
             self._output_queue.send_message(json.dumps(data))
+            self._to_forward[review.petition_id] += 1
+            self._check_and_handle_petition_finish(review.petition_id)
         except Exception as e:
             logging.error("Error joining game and review: %s", e)
 
-    def __handle_sigterm(self, _signum, _frame):
-        self._run = False
-        self._input_queue.close()
-        self._output_queue.close()
+    def _check_and_handle_petition_finish(self, petition_id: int):
+        if (
+            petition_id not in self._ends_sent
+            and self._ends_received[petition_id] == self._previous_processes_amount
+            and self._to_process[petition_id] == self._processed[petition_id]
+        ):
+            self._output_queue.send_message(json.dumps(End(petition_id, self._to_forward[petition_id]).dict()))
+            self._ends_sent.add(petition_id)
+            logging.info("Total records: %s", self._processed[petition_id])
