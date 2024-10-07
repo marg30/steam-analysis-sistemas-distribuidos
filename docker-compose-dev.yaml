@@ -71,6 +71,11 @@ services:
     - LANGUAGE_FILTER_INPUT=queue
     - LANGUAGE_FILTER_INPUT_NAME=shooter_positive_queue
     - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
+    - PLATFORM_FILTER_INPUT_TYPE=exchange
+    - PLATFORM_FILTER_EXCHANGE_TYPE=topic
+    - PLATFORM_FILTER_ROUTING_KEYS=games
+    - PLATFORM_FILTER_INPUT_NAME=joiner_exchange
+    - PLATFORM_FILTER_OUTPUT_QUEUES=platform_output_queue
     depends_on:
       rabbitmq:
         condition: service_healthy
