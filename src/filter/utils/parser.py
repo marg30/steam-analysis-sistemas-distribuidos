@@ -13,7 +13,8 @@ class FilterArgumentParser(ArgumentParser):
             "genre", 
             "year", 
             "sentiment", 
-            "language"
+            "language",
+            "platform"
         ]
 
         # Iterate over the filters and add their arguments dynamically
@@ -79,7 +80,7 @@ class FilterArgumentParser(ArgumentParser):
         args = super().parse_args(*args, **kwargs)
         
         # List of filters to iterate over
-        filters = ["genre", "year", "sentiment", "language"]
+        filters = ["genre", "year", "sentiment", "language", "platform"]
 
         # Loop over filters and apply _check_env dynamically
         for filter_name in filters:

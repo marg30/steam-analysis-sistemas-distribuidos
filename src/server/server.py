@@ -1,3 +1,4 @@
+import json
 import socket
 import enum
 import logging
@@ -8,7 +9,7 @@ from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import PublisherExchange, ExchangeType
+from mom.mom_exchange import PublisherExchange
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
@@ -18,6 +19,7 @@ class OutputMessageTypes(enum.Enum):
     GAME = 0
     REVIEW = 1
     END = 2
+    GAMES_END = 3
 
 def msg_sharding(consumers_amount, msg):
     """
@@ -25,7 +27,7 @@ def msg_sharding(consumers_amount, msg):
     and shards reviews using msg contents.
     """
     # TODO : change & unhardcode
-    if not msg[4]:
+    if msg[4] == OutputMessageTypes.GAME.value or msg[4] == OutputMessageTypes.GAMES_END.value:
         return "games"
     return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
@@ -49,6 +51,8 @@ class Server:
         self._game_accumulator = None
         self._review_accumulator = None
         self._joiners_amount = config.joiners_amount
+        self.joiner_exchange = None
+        self._finished_games = False
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
         self._processed = {}
 
@@ -72,7 +76,6 @@ class Server:
                     break
                 raise
 
-
     def __handle_game(self, game_bytes):
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.GAME.value, game_bytes
@@ -81,7 +84,22 @@ class Server:
         self.joiner_exchange.send_message(msg, routing_key=shard)
         self._processed[shard] = self._processed.get(shard, 0) + 1
 
+    def __notify_games_end(self):
+        if not self._finished_games:
+            self.joiner_exchange.send_message(
+                self._petition_id.to_bytes(4, byteorder='big') + OutputMessageTypes.GAMES_END.value.to_bytes(1, byteorder='big') + json.dumps({"n": 1}).encode()
+            )
+            self._finished_games = True
+
     def __handle_review(self, review_bytes):
+        self.__notify_games_end()
+        print(review_bytes[:20] + review_bytes[-20:])
+        self.joiner_exchange.send_message(
+            self.__join_msg_and_petition(
+                self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
+            )
+        )
+        ########### TODO: CHECK ABOVE
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
         )
@@ -183,6 +201,11 @@ class Server:
         c, addr = self._server_socket.accept()
         logging.info(f'action: accept_connections | result: success | ip: {addr[0]}')
         return c
+    
+
+    def terminate(self):
+        if self.joiner_exchange:
+            self.joiner_exchange.close()
 
     def __handle_sigterm(self, signum, frame):
         self._server_socket.close()
@@ -190,4 +213,5 @@ class Server:
         self._shutdown_flag.value = 1
         p: Process
         for p in self._processes:
+            p.terminate()
             p.join()

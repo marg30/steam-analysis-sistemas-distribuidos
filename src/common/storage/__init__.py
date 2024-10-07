@@ -2,9 +2,10 @@
 from pathlib import Path
 from typing import Callable
 try:
-    from sharding import ShardManager, Storageable
-    from key import StorageKeys
-except ImportError:
+    from common.storage.sharding import ShardManager, Storageable
+    from common.storage.key import StorageKeys
+except ImportError as e:
+    print(e)
     from src.common.storage.sharding import ShardManager, Storageable
     from src.common.storage.key import StorageKeys
 

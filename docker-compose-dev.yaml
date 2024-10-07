@@ -28,18 +28,24 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
-    - GENRE_FILTER_INPUT=queue
+    - PYTHONUNBUFFERED=1
+    - GENRE_FILTER_INPUT_TYPE=queue
     - GENRE_FILTER_INPUT_NAME=output_joiner
     - GENRE_FILTER_OUTPUT_QUEUES=indie_queue,indie_shooter_queue
-    - YEAR_FILTER_INPUT=queue
+    - YEAR_FILTER_INPUT_TYPE=queue
     - YEAR_FILTER_INPUT_NAME=indie_queue
     - YEAR_FILTER_OUTPUT_QUEUES=year_output_queue
-    - SENTIMENT_FILTER_INPUT=queue
+    - SENTIMENT_FILTER_INPUT_TYPE=queue
     - SENTIMENT_FILTER_INPUT_NAME=indie_shooter_queue
     - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positivie_queue,shooter_negative_queue
-    - LANGUAGE_FILTER_INPUT=queue
+    - LANGUAGE_FILTER_INPUT_TYPE=queue
     - LANGUAGE_FILTER_INPUT_NAME=shooter_positivie_queue
     - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
+    - PLATFORM_FILTER_INPUT_TYPE=exchange
+    - PLATFORM_FILTER_EXCHANGE_TYPE=topic
+    - PLATFORM_FILTER_ROUTING_KEYS=games
+    - PLATFORM_FILTER_INPUT_NAME=joiner_exchange
+    - PLATFORM_FILTER_OUTPUT_QUEUES=platform_output_queue
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -52,6 +58,7 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
+    - PYTHONUNBUFFERED=1
     - GENRE_FILTER_INPUT=queue
     - GENRE_FILTER_INPUT_NAME=output_joiner
     - GENRE_FILTER_OUTPUT_QUEUES=indie_queue,indie_shooter_queue
@@ -67,6 +74,20 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+    - ./src/query_1/config.ini:/config.ini
+
   client:
     container_name: client1
     image: client:latest

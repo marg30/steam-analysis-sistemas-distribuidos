@@ -1,4 +1,4 @@
-import signal
+import csv
 import logging
 import json
 import langid
@@ -152,3 +152,30 @@ class LanguageFilter(Filter):
     def _is_english_lang(self, text):
         language, _ = langid.classify(text)
         return language == "en"
+
+class PlatformFilter(Filter):
+
+    def _parse(self, serialized_data):
+        petition_id = int.from_bytes(serialized_data[:4], byteorder='big')
+        message_type = int.from_bytes(serialized_data[4:5], byteorder='big')
+        parsed_data = next(csv.reader([serialized_data[5:].decode()], delimiter=',', quotechar='"'))
+        return petition_id, message_type, parsed_data
+    
+    def _process_end(self, petition_id, parsed_data):
+        print("TODO: forward END.")
+    
+    def _process_game(self, petition_id, windows, mac, linux):
+        self.output_queues[0].send_message(json.dumps({
+            "petition_id": petition_id,
+            "windows": windows,
+            "mac": mac,
+            "linux": linux,
+        }))
+
+    def _process_data(self, serialized_data):
+        petition_id, message_type, parsed_data = self._parse(serialized_data)
+        if message_type == 0:
+            self._process_game(petition_id, *parsed_data[17:20])
+        else:
+            # TODO skip for now
+            self._process_end(petition_id, parsed_data)

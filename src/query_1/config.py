@@ -1,0 +1,11 @@
+from common.config import BaseConfig
+
+LOGGING_LEVEL_KEY="LOGGING_LEVEL"
+OUTPUT_QUEUE_KEY="OUTPUT_QUEUE"
+
+class Query1Config(BaseConfig):
+
+    def __init__(self, config_fname):
+        super().__init__(config_fname)
+        self.logging_level = self.read(LOGGING_LEVEL_KEY)
+        self.output_queue = self.read(OUTPUT_QUEUE_KEY)

@@ -1,5 +1,6 @@
 import logging
-from filter import GenreFilter, YearFilter, SentimentFilter, LanguageFilter
+from filter import GenreFilter, PlatformFilter, YearFilter, SentimentFilter, LanguageFilter
+from mom.mom_exchange import ExchangeType
 from utils.config import FilterConfig
 import signal
 
@@ -7,7 +8,8 @@ GENRE_FILTER = 'genre'
 YEAR_FILTER = 'year'
 SENTIMENT_FILTER = 'sentiment'
 LANGUAGE_FILTER = 'language'
-FILTER_TYPES = [GENRE_FILTER, YEAR_FILTER, SENTIMENT_FILTER, LANGUAGE_FILTER]
+PLATFORM_FILTER = 'platform'
+FILTER_TYPES = [GENRE_FILTER, YEAR_FILTER, SENTIMENT_FILTER, LANGUAGE_FILTER, PLATFORM_FILTER]
 
 
 class FilterManager:
@@ -48,6 +50,9 @@ class FilterManager:
             return SentimentFilter(filter_name=SENTIMENT_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
         elif filter_type == LANGUAGE_FILTER:
             return LanguageFilter(filter_name=LANGUAGE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
+        elif filter_type == PLATFORM_FILTER:
+            # TODO : unhardcode routing key
+            return PlatformFilter(filter_name=PLATFORM_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=ExchangeType.TOPIC, routing_keys=["games"])
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 
