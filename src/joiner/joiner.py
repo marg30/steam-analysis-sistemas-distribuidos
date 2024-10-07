@@ -31,7 +31,7 @@ class Joiner(Process):
         )
         self._output_queue = PublisherUniformExchange(
             output_name,
-            post_amount,
+            {"genre": post_amount},
         )
         self._storage = GameStorage(data_dir)
         self.pipe = pipe
@@ -103,7 +103,8 @@ class Joiner(Process):
             and self._ends_received[petition_id] == self._previous_processes_amount
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
-            end_msg_fn = lambda x: json.dumps(End(petition_id, x).dict())
-            self._output_queue.send_fanout(self._to_forward, end_msg_fn)
+            # TODO: This could fails with fewer messages than consumer processes
+            msgs = {key: json.dumps(End(petition_id, self._to_forward[key]).dict()) for key in self._to_forward}
+            self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info("Total records: %s", self._processed[petition_id])

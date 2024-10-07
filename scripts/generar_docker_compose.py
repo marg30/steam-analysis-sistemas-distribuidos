@@ -87,18 +87,22 @@ BASE_FILTER = """
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
-    - GENRE_FILTER_INPUT=queue
-    - GENRE_FILTER_INPUT_NAME=output_joiner
-    - GENRE_FILTER_OUTPUT_QUEUES=indie_queue,indie_shooter_queue
-    - YEAR_FILTER_INPUT=queue
-    - YEAR_FILTER_INPUT_NAME=indie_queue
-    - YEAR_FILTER_OUTPUT_QUEUES=year_output_queue
-    - SENTIMENT_FILTER_INPUT=queue
-    - SENTIMENT_FILTER_INPUT_NAME=indie_shooter_queue
-    - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positive_queue,shooter_negative_queue
-    - LANGUAGE_FILTER_INPUT=queue
-    - LANGUAGE_FILTER_INPUT_NAME=shooter_positive_queue
-    - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
+    - NODE_ID={id}
+    # GENRE FILTER ENVIRONMENT VARIABLES
+    - INDIE_SHOOTER_CONSUMERS=2
+    - INDIE_CONSUMERS=2
+
+    # YEAR FILTER ENVIRONMENT VARIABLES
+    - YEAR_CONSUMERS=1
+
+    # SENTIMENT FILTER ENVIRONMENT VARIABLES
+    - INDIE_POSITIVE_CONSUMERS=2
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=2
+
+    # LANGUAGE FILTER ENVIRONMENT VARIABLES
+    - LANGUAGE_CONSUMERS=1
+
     depends_on:
       rabbitmq:
         condition: service_healthy
