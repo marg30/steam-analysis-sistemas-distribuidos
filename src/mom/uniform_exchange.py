@@ -1,7 +1,10 @@
-from typing import Optional
+import logging
 import sys
-from mom_exchange import PublisherExchange, ExchangeType
-
+from typing import Optional, Callable, Any
+try:
+    from mom_exchange import PublisherExchange, ExchangeType
+except ImportError:
+    from src.mom.mom_exchange import PublisherExchange, ExchangeType
 
 class PublisherUniformExchange(PublisherExchange):
     def __init__(
@@ -31,8 +34,30 @@ class PublisherUniformExchange(PublisherExchange):
         key = str((hash(msg)%((sys.maxsize+1)*2)%self.consumers_amount)+1)
         if self.topic_prefix:
             return f"{self.topic_prefix}.{key}"
+        return key
 
-    def send_fanout(self, msg):
+    def _routing_keys(self):
         for i in range(1, self.consumers_amount+1):
-            topic = f"{self.topic_prefix}.{i}" if self.topic_prefix else i
-            self.send_message(msg, routing_key=topic)
+            topic = f"{self.topic_prefix}.{i}" if self.topic_prefix else str(i)
+            yield topic
+
+    def send_fanout(self, data: dict, msg_builder: Callable[[str], Any]):
+        """
+        Sends a message to all consumers.
+
+        :param data: The data to be sent. It should be a dictionary which contains
+            every possible routing key.
+        :param msg_builder: A function that receives a routing key and returns the
+            message to be sent.
+
+        Raises:
+            ValueError: If the data is not a dictionary or not contains every possible
+                routing key.
+        """
+        if not isinstance(data, dict):
+            raise ValueError("Data should be a dictionary")
+        if set(data.keys()) != set(self._routing_keys()):
+            logging.error("Data: %s", data)
+            raise ValueError("Data should contain every possible routing key")
+        for key, value in data.items():
+            self.send_message(key, msg_builder(value))
