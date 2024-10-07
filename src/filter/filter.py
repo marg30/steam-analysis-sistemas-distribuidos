@@ -158,11 +158,11 @@ class PlatformFilter(Filter):
     def _parse(self, serialized_data):
         petition_id = int.from_bytes(serialized_data[:4], byteorder='big')
         message_type = int.from_bytes(serialized_data[4:5], byteorder='big')
-        parsed_data = next(csv.reader([serialized_data[5:].decode()], delimiter=',', quotechar='"'))
-        return petition_id, message_type, parsed_data
+        data = serialized_data[5:].decode()
+        return petition_id, message_type, data
     
-    def _process_end(self, petition_id, parsed_data):
-        print("TODO: forward END.")
+    def _process_end(self, petition_id, data):
+        self.output_queues[0].send_message(data)
     
     def _process_game(self, petition_id, windows, mac, linux):
         self.output_queues[0].send_message(json.dumps({
@@ -173,9 +173,9 @@ class PlatformFilter(Filter):
         }))
 
     def _process_data(self, serialized_data):
-        petition_id, message_type, parsed_data = self._parse(serialized_data)
+        petition_id, message_type, data = self._parse(serialized_data)
         if message_type == 0:
+            parsed_data = next(csv.reader([data], delimiter=',', quotechar='"'))
             self._process_game(petition_id, *parsed_data[17:20])
         else:
-            # TODO skip for now
-            self._process_end(petition_id, parsed_data)
+            self._process_end(petition_id, data)

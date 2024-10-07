@@ -87,19 +87,12 @@ class Server:
     def __notify_games_end(self):
         if not self._finished_games:
             self.joiner_exchange.send_message(
-                self._petition_id.to_bytes(4, byteorder='big') + OutputMessageTypes.GAMES_END.value.to_bytes(1, byteorder='big') + json.dumps({"n": 1}).encode()
+                self._petition_id.to_bytes(4, byteorder='big') + OutputMessageTypes.GAMES_END.value.to_bytes(1, byteorder='big') + json.dumps({"petition_id": self._petition_id, "n": self._processed["games"]}).encode()
             )
             self._finished_games = True
 
     def __handle_review(self, review_bytes):
         self.__notify_games_end()
-        print(review_bytes[:20] + review_bytes[-20:])
-        self.joiner_exchange.send_message(
-            self.__join_msg_and_petition(
-                self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
-            )
-        )
-        ########### TODO: CHECK ABOVE
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
         )
