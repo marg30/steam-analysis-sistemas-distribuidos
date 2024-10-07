@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import pika
+import logging
 
 
 class MOMQueue:
@@ -28,7 +29,7 @@ class MOMQueue:
             routing_key=self.queue_name,
             body=message,
             properties=pika.BasicProperties(delivery_mode=2))  # Make message persistent
-        print(f"[MOMQueue] Sent: {message} to {self.queue_name}")
+        logging.debug(f"[MOMQueue] Sent: {message} to {self.queue_name}")
 
     def connect_to_rabbitmq(self, host, heartbeat=600):
         """
@@ -60,7 +61,7 @@ class MOMQueue:
 
         self.channel.basic_qos(prefetch_count=1)
         self.channel.basic_consume(queue=self.queue_name, on_message_callback=callback_wrapper)
-        print("[MOMQueue] Waiting for messages.")
+        logging.debug("[MOMQueue] Waiting for messages.")
         self.channel.start_consuming()
 
     def next(self):
@@ -104,6 +105,6 @@ class MOMQueue:
 
     def _internal_callback(self, ch, method, properties, body, user_callback):
         """Internal callback that hides RabbitMQ details and calls the user-provided callback."""
-        print(f"[MOMQueue] Received: {body} from {self.queue_name}")
+        logging.debug(f"[MOMQueue] Received: {body} from {self.queue_name}")
         user_callback(body)
         ch.basic_ack(delivery_tag=method.delivery_tag)
