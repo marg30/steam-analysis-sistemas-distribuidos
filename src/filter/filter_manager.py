@@ -30,13 +30,13 @@ class FilterManager:
         Factory method to create filters based on filter type.
         """
         if filter_type == GENRE_FILTER:
-            return GenreFilter(self.config)
+            return GenreFilter(self.config, self.config.genre_pre_amount)
         elif filter_type == YEAR_FILTER:
-            return YearFilter(self.config)
+            return YearFilter(self.config, self.config.year_pre_amount)
         elif filter_type == SENTIMENT_FILTER:
-            return SentimentFilter(self.config)
+            return SentimentFilter(self.config, self.config.sentiment_pre_amount)
         elif filter_type == LANGUAGE_FILTER:
-            return LanguageFilter(self.config)
+            return LanguageFilter(self.config, self.config.language_pre_amount)
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 
