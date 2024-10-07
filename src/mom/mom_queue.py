@@ -18,7 +18,7 @@ class MOMQueue:
         self.current_message = None
         self.method_frame = None
 
-    def send_message(self, message):
+    def send_message(self, message) -> str:
         """
         Sends a message to the queue.
 
@@ -30,6 +30,7 @@ class MOMQueue:
             body=message,
             properties=pika.BasicProperties(delivery_mode=2))  # Make message persistent
         logging.debug(f"[MOMQueue] Sent: {message} to {self.queue_name}")
+        return self.queue_name
 
     def connect_to_rabbitmq(self, host, heartbeat=600):
         """

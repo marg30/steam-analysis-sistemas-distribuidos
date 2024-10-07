@@ -20,7 +20,7 @@ class Joiner(Process):
         output_name: str,
         data_dir: str,
         pre_amount: int,
-        pipe: Pipe,
+        pipe: Pipe, # type: ignore
     ):
         super().__init__()
         self._run = True

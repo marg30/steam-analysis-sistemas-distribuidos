@@ -129,7 +129,7 @@ class PublisherExchange(MOMExchange):
         super().__init__(exchange_name, exchange_type, host)
         self.sharding_fn = sharding_fn
 
-    def send_message(self, message, routing_key=None):
+    def send_message(self, message, routing_key=None) -> str:
         """
         Publishes a message to the exchange.
 
@@ -146,3 +146,4 @@ class PublisherExchange(MOMExchange):
             params["routing_key"] = self.sharding_fn(message)
         self.channel.basic_publish(**params)
         print(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")
+        return params["routing_key"]

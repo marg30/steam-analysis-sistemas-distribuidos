@@ -17,6 +17,7 @@ def main():
         args.output_queue,
         args.data_dir,
         int(args.pre_amount),
+        int(args.post_amount),
     ).run()
 
 if __name__ == "__main__":

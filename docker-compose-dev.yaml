@@ -19,6 +19,127 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+  client:
+    container_name: client1
+    image: client:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./sample_data:/data
+    depends_on:
+      server:
+        condition: service_started
+
+  server:
+    container_name: server
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    - JOINER_AMOUNT=4
+    - FILTER_AMOUNT=2
+
+    image: server:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+      joiner1:
+        condition: service_started
+      joiner2:
+        condition: service_started
+      joiner3:
+        condition: service_started
+      joiner4:
+        condition: service_started
+      filter1:
+        condition: service_started
+      filter2:
+        condition: service_started
+
+    volumes:
+    - ./src/server/config.ini:/config.ini
+    links:
+      - rabbitmq
+
+  joiner1:
+    container_name: joiner1
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=1
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=2
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner2:
+    container_name: joiner2
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=2
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=2
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner3:
+    container_name: joiner3
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=3
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=2
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner4:
+    container_name: joiner4
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=4
+      - OUTPUT_QUEUE=output_joiner
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=2
+    image: joiner:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
   filter1:
     container_name: filter1
     image: filter:latest
@@ -36,13 +157,14 @@ services:
     - YEAR_FILTER_OUTPUT_QUEUES=year_output_queue
     - SENTIMENT_FILTER_INPUT=queue
     - SENTIMENT_FILTER_INPUT_NAME=indie_shooter_queue
-    - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positivie_queue,shooter_negative_queue
+    - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positive_queue,shooter_negative_queue
     - LANGUAGE_FILTER_INPUT=queue
-    - LANGUAGE_FILTER_INPUT_NAME=shooter_positivie_queue
+    - LANGUAGE_FILTER_INPUT_NAME=shooter_positive_queue
     - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
     depends_on:
       rabbitmq:
         condition: service_healthy
+
   filter2:
     container_name: filter2
     image: filter:latest
@@ -67,114 +189,3 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-  client:
-    container_name: client1
-    image: client:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/client/config.ini:/config.ini
-    - ./sample_data:/data
-    depends_on:
-      server:
-        condition: service_started
-
-  server:
-    container_name: server
-    entrypoint: python3 /main.py
-    environment:
-    - PYTHONUNBUFFERED=1
-    - JOINER_AMOUNT=4
-
-    image: server:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-      joiner1:
-        condition: service_started
-      joiner2:
-        condition: service_started
-      joiner3:
-        condition: service_started
-      joiner4:
-        condition: service_started
-
-    volumes:
-    - ./src/server/config.ini:/config.ini
-    links:
-      - rabbitmq
-
-  joiner1:
-    container_name: joiner1
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=1
-      - OUTPUT_QUEUE=output_joiner
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-    image: joiner:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
-
-  joiner2:
-    container_name: joiner2
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=2
-      - OUTPUT_QUEUE=output_joiner
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-    image: joiner:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
-
-  joiner3:
-    container_name: joiner3
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=3
-      - OUTPUT_QUEUE=output_joiner
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-    image: joiner:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
-
-  joiner4:
-    container_name: joiner4
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=4
-      - OUTPUT_QUEUE=output_joiner
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-    image: joiner:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
