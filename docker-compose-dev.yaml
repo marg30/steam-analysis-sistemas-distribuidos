@@ -191,3 +191,17 @@ services:
       - PYTHONUNBUFFERED=1
     volumes:
     - ./src/query_2/config.ini:/config.ini
+
+  query3:
+    container_name: query3
+    entrypoint: python3 /main.py
+    image: query3:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+    - ./src/query_2/config.ini:/config.ini

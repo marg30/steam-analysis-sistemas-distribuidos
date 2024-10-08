@@ -80,6 +80,10 @@ class ShardManager:
             f.write(content.to_bytes())
 
     def _load(self, shard_path: Path, key: str) -> Optional[bytes]:
+        file_path = shard_path / key
+        if not file_path.exists():
+            logging.error("File does not exist: %s", file_path)
+            return None
         with open(shard_path / key, 'rb') as f:
             return f.read()
         
