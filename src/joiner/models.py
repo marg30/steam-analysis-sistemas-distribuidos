@@ -21,6 +21,7 @@ class End:
     """Class to represent the end of a petition"""
     petition_id: int
     processed_records: int
+    type: str = "END"
 
     dict = asdict
 

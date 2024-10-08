@@ -66,6 +66,7 @@ BASE_JOINER = """
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
+      - POST_AMOUNT={post_amount}
     image: joiner:latest
     networks:
     - testing_net
@@ -76,23 +77,80 @@ BASE_JOINER = """
     - ./src/joiner/config.ini:/config.ini
 """
 
-SERVICE_MAP = {
-    "joiner": BASE_JOINER,
-}
+BASE_FILTER = """
+  filter{id}:
+    container_name: filter{id}
+    image: filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filter/config.ini:/config.ini
+    environment:
+    - NODE_ID={id}
+    # GENRE FILTER ENVIRONMENT VARIABLES
+    - GENRE_PRE_AMOUNT=4
+    - INDIE_SHOOTER_CONSUMERS=2
+    - INDIE_CONSUMERS=2
+
+    # YEAR FILTER ENVIRONMENT VARIABLES
+    - YEAR_PRE_AMOUNT=2
+    - YEAR_CONSUMERS=1
+
+    # SENTIMENT FILTER ENVIRONMENT VARIABLES
+    - SENTIMENT_PRE_AMOUNT=2
+    - INDIE_POSITIVE_CONSUMERS=2
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=2
+
+    # LANGUAGE FILTER ENVIRONMENT VARIABLES
+    - LANGUAGE_PRE_AMOUNT=1
+    - LANGUAGE_CONSUMERS=1
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+"""
 
 def generate_server_service(services: dict):
     env_vars = ""
     depends_on = ""
+    is_first_env = True
+    is_first_depends = True
     for s, config in services.items():
         service_name = s
         amount = int(config["amount"])
-        env_vars += f"- {service_name.upper()}_AMOUNT={amount}\n"
+        if is_first_env:
+          env_vars += f"- {service_name.upper()}_AMOUNT={amount}\n"
+          is_first_env = False
+        else:
+          env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
         for i in range(amount):
-            if i == 0:
+            if is_first_depends:
                 depends_on += f"{service_name}{i+1}:\n        condition: service_started\n"
+                is_first_depends = False
             else:
                 depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
+
+def generate_joiner_service(services: dict):
+    base = ""
+    post_amount = int(services[services["joiner"]["post_process"]]["amount"])
+    for i in range(int(services["joiner"]["amount"])):
+        base += BASE_JOINER.format(id=i+1, post_amount=post_amount)
+    return base
+
+def generate_filter_service(services: dict):
+    base = ""
+    for i in range(int(services["filter"]["amount"])):
+        base += BASE_FILTER.format(id=i+1)
+    return base
+
+
+SERVICE_MAP = {
+    "joiner": generate_joiner_service,
+    "filter": generate_filter_service,
+}
 
 def generate_docker_compose(config: dict):
     base = BASE_COMPOSE.format(data_dir=config["general_config"]["data_dir"])
@@ -100,11 +158,7 @@ def generate_docker_compose(config: dict):
     server = generate_server_service(services)
     base += server
     for s, config in services.items():
-        template = SERVICE_MAP.get(s)
-        if not template:
-            raise ValueError(f"Service {s} not found")
-        for i in range(int(config["amount"])):
-            base += template.format(id=i+1)
+        base += SERVICE_MAP[s](services)
     return base
 
 if __name__ == "__main__":
