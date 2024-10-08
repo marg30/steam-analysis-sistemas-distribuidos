@@ -35,7 +35,8 @@ class Top10PlaytimeAccumulator:
         finished = self.__check_finished(petition_id)
         print(f"[DEBUG] {petition_id}: {finished}")
         results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
-        self.output_mom.send_message(results)
+        results_dict = {"highest_playtimes": results}
+        self.output_mom.send_message(json.dumps(results_dict).encode())
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] = n

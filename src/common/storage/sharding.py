@@ -40,6 +40,22 @@ class ShardManager:
             logging.error("Parent keys not found: %s", shard_path)
             return None
         return self._load(shard_path, keys.keys[-1])
+    
+    def load_multiple(self, keys: StorageKeys) -> List[Optional[bytes]]:
+        """Loads content from the corresponding shard"""
+        shard_path = self._shard_path(keys.keys)
+        if not self._shard_exists(shard_path):
+            logging.error("Parent keys not found: %s", shard_path)
+            return []
+        return self._load_from_shard(shard_path, keys.keys[-1])
+    
+    def load_subshard(self, keys: StorageKeys) -> List[str]:
+        """Loads content from the corresponding shard"""
+        shard_path = self._shard_path(keys.keys)
+        if not self._shard_exists(shard_path):
+            logging.error("Parent keys not found: %s", shard_path)
+            return []
+        return self._load_keys_from_shard(shard_path, keys.keys[-1])
 
     def _shard_exists(self, shard_path: Path) -> bool:
         if shard_path in self.shards:
@@ -66,3 +82,22 @@ class ShardManager:
     def _load(self, shard_path: Path, key: str) -> Optional[bytes]:
         with open(shard_path / key, 'rb') as f:
             return f.read()
+        
+    def _load_keys_from_shard(self, shard_path: Path, key: str) -> List[str]:
+        if not shard_path.is_dir():
+            logging.error("Shard path is not a directory: %s", shard_path)
+            return []
+        list = [f.name for f in shard_path.iterdir() if f.is_dir()]
+        return list
+        
+    def _load_from_shard(self, shard_path: Path, key: str) -> List[Optional[bytes]]:
+        if not shard_path.is_dir():
+            logging.error("Shard path is not a directory: %s", shard_path)
+            return []
+        storage_objects = []
+        for file in shard_path.iterdir():
+            if file.is_file():
+                with open(file, 'rb') as f:
+                    data = f.read()
+                    storage_objects.append(data)
+        return storage_objects
