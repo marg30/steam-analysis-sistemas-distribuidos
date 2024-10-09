@@ -1,22 +1,31 @@
 import json
 import signal
 import logging
-import heapq
+from collections import defaultdict
 from pathlib import Path
-from src.mom.mom_queue import MOMQueue
+from mom.mom_queue import MOMQueue
+from mom.mom_exchange import MOMExchange
 from storage.games import GameStorage
 
-TOP_NUMBER = 10
 
-class Top5ReviewsAccumulator:
+class TopReviewsAccumulator:
 
-    def __init__(self, input_queue: MOMQueue, output_mom: MOMQueue):
-        self.input_queue = input_queue
-        self.output_mom = output_mom
+    def __init__(
+            self, 
+            input_source: MOMExchange, 
+            output_queue: MOMQueue,
+            top_number: int,
+            pre_amount: int
+    ):
+        self.input_source = input_source
+        self.output_queue = output_queue
+        self.top_number = top_number
         self._run = True
+        self._pre_amount = pre_amount
+        self._ends_received = defaultdict(int)
         self._storage = GameStorage(Path("/data"))
-        self._expected = {}
-        self._processed = {}
+        self._expected = defaultdict(int)
+        self._processed = defaultdict(int)
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
@@ -24,6 +33,8 @@ class Top5ReviewsAccumulator:
         self._run = False
 
     def __check_finished(self, petition_id):
+        if self._ends_received[petition_id] < self._pre_amount:
+            return False
         expected = self._expected.get(petition_id, None)
         processed = self._processed.get(petition_id, 0)
         if expected is None:
@@ -33,33 +44,35 @@ class Top5ReviewsAccumulator:
 
     def __handle_finish(self, petition_id):
         finished = self.__check_finished(petition_id)
-        print(f"[DEBUG] {petition_id}: {finished}")
-        results = self._storage.get_most_reviews_games(petition_id, TOP_NUMBER)
-        results_dict = {"top_5_query3": results}
-        self.output_mom.send_message(json.dumps(results_dict).encode())
+        if not finished:
+            return
+        results = self._storage.get_most_reviews_games(petition_id, self.top_number)
+        results_dict = {"query3_top_5_positive_indie": [game.dict() for game in results]}
+        self.output_queue.send_message(json.dumps(results_dict).encode())
 
     def __handle_end(self, petition_id, n):
-        self._expected[petition_id] = n
+        self._expected[petition_id] += n
+        self._ends_received[petition_id] += 1
         self.__handle_finish(petition_id)
 
     def __handle(self, msg_dict):
-        """Process a game playtime message and update storage."""
+        """Process a game message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
-        if "n" in msg_dict:
-            self.__handle_end(petition_id, msg_dict["n"])
+        if "type" in msg_dict and msg_dict["type"] == "END":
+            self.__handle_end(petition_id, msg_dict["processed_records"])
             return
         app_id = msg_dict["app_id"]
         app_name = msg_dict["name"]
 
-        # Update the game playtime in storage
+        # Update the game reviews in storage
         self._storage.save_game_review(petition_id, app_id, app_name)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
 
     def __call__(self):
         """Start processing messages from the input queue."""
-        logging.info("Starting Top 5 Reviews Accumulator...")
+        logging.info("Starting Top Reviews Accumulator...")
         while self._run:
-            with self.input_queue.next() as msg:
+            with self.input_source.next() as msg:
                 if msg is None:
                     break
                 try:
@@ -67,6 +80,6 @@ class Top5ReviewsAccumulator:
                     self.__handle(msg_dict)
                 except Exception as e:
                     logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-        self.input_queue.close()
-        self.output_mom.close()
-        logging.info("Top 10 Playtime Accumulator stopped.")
+        self.input_source.close()
+        self.output_queue.close()
+        logging.info("Top Reviews Accumulator stopped.")

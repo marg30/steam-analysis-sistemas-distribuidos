@@ -1,21 +1,27 @@
 """Main module for joiner package."""
 import logging
 
-from src.mom.mom_exchange import ExchangeType, SuscriberExchange
-from src.mom.mom_queue import MOMQueue
-from config import Query2Config
-from run import Top5ReviewsAccumulator
+from mom.mom_exchange import ExchangeType, SuscriberExchange
+from mom.mom_queue import MOMQueue
+from config import Query3Config
+from query import TopReviewsAccumulator
 
 def main():
     """Main function"""
-    config = Query2Config("config.ini")
+    config = Query3Config("config.ini")
     logging.basicConfig(level=config.logging_level)
-    input_queue = MOMQueue("indie_positive_queue")
+    input_source = SuscriberExchange(
+        "output_sentiment",
+        routing_keys=[f"indie_positive.{config.node_id}"],
+        queue_name=f"indie_positive_{config.node_id}",
+    )
     output_mom = MOMQueue(config.output_queue)
-    Top5ReviewsAccumulator(
+    TopReviewsAccumulator(
         # input_exchange,
-        input_queue,
+        input_source,
         output_mom,
+        top_number=config.top_number,
+        pre_amount=config.pre_amount,
     )()
 
 if __name__ == "__main__":

@@ -142,8 +142,8 @@ services:
     volumes:
     - ./src/joiner/config.ini:/config.ini
 
-  filter1:
-    container_name: filter1
+  filters1:
+    container_name: filters1
     image: filter:latest
     entrypoint: python3 /main.py
     networks:
@@ -179,8 +179,8 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  filter2:
-    container_name: filter2
+  filters2:
+    container_name: filters2
     image: filter:latest
     entrypoint: python3 /main.py
     networks:
@@ -271,5 +271,7 @@ services:
         condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=2
     volumes:
-    - ./src/query_2/config.ini:/config.ini
+    - ./src/query_3/config.ini:/config.ini

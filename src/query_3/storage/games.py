@@ -1,6 +1,6 @@
 from pathlib import Path
-from src.common.storage import Storage, Storageable
-from src.common.storage.key import StorageKeys
+from common.storage import Storage, Storageable
+from common.storage.key import StorageKeys
 from dataclasses import asdict, dataclass
 import heapq
 import json
@@ -58,15 +58,18 @@ class GameStorage(Storage):
         """Retrieve the Game object for a specific id."""
         return self.get(GameStorageKeys.from_app_id(petition_id, app_id))
 
-    def get_games(self, petition_id: int) -> list:
-        """Retrieve the GamePlaytime objects for a specific petition_id and playtime."""
-        return self.get_in_key(GameStorageKeys.from_petition_id(petition_id))
-
+    def _get_games(self, petition_id: int):
+        """Retrieve the Game objects for a specific petition_id"""
+        shards = self.shard_manager._list_shards(GameStorageKeys.from_petition_id(petition_id))
+        for shard in shards:
+            path, key = shard.parent, shard.name
+            yield self.load_fn(self.shard_manager._load(path, key))
 
     def save_game_review(self, petition_id: int, app_id: int, app_name: str):
-        """Update the average playtime for a specific game."""
-        game = self.get_game(petition_id, app_id)
-        if not game:
+        """Update the amount of reviews for a specific game."""
+        try:
+            game = self.get_game(petition_id, app_id) or Game(app_id, app_name)
+        except FileNotFoundError:
             game = Game(app_id, app_name)
         game.add_review()
         key = GameStorageKeys.from_app_id(petition_id, app_id)
@@ -75,12 +78,10 @@ class GameStorage(Storage):
     def get_most_reviews_games(self, petition_id:int, top_n: int) -> list:
         """Retrieve the top N games with the most reviews."""
         top_games = []
-        app_ids = self.get_games(petition_id)
-        for app_id in app_ids:
-            game = self.get_game(petition_id, app_id)
+        for game in self._get_games(petition_id):
             if len(top_games) < top_n:
                 heapq.heappush(top_games, (game.number_reviews, game))
             else:
                 heapq.heappushpop(top_games, (game.number_reviews, game))
         
-        return [game.app_name for _, game in sorted(top_games, key=lambda x: x[0], reverse=True)]
+        return [game for _, game in sorted(top_games, key=lambda x: x[0], reverse=True)]
