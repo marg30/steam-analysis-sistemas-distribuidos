@@ -133,6 +133,24 @@ BASE_QUERY_1 = """
     - ./src/query_1/config.ini:/config.ini
 """
 
+BASE_QUERY_3 = """
+  query3:
+    container_name: query3
+    entrypoint: python3 /main.py
+    image: query3:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT={pre}
+    volumes:
+    - ./src/query_3/config.ini:/config.ini
+"""
+
 BASE_QUERY_5 = """
   query5:
     container_name: query5
@@ -221,6 +239,7 @@ def generate_docker_compose(config: dict):
     for s, config in services.items():
         base += SERVICE_MAP[s](services)
     base += BASE_QUERY_1.format(pre=sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount"))
+    base += BASE_QUERY_3.format(pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount"))
     base += BASE_QUERY_5.format(pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount"))
     return base
 

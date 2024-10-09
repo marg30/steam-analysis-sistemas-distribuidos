@@ -141,8 +141,8 @@ services:
     volumes:
     - ./src/joiner/config.ini:/config.ini
 
-  filters1:
-    container_name: filters1
+  filter1:
+    container_name: filter1
     image: filter:latest
     entrypoint: python3 /main.py
     networks:
@@ -179,8 +179,8 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  filters2:
-    container_name: filters2
+  filter2:
+    container_name: filter2
     image: filter:latest
     entrypoint: python3 /main.py
     networks:
