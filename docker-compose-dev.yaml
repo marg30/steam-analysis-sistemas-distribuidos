@@ -19,54 +19,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-  filter1:
-    container_name: filter1
-    image: filter:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - GENRE_FILTER_INPUT=queue
-    - GENRE_FILTER_INPUT_NAME=output_joiner
-    - GENRE_FILTER_OUTPUT_QUEUES=indie_queue,indie_shooter_queue
-    - YEAR_FILTER_INPUT=queue
-    - YEAR_FILTER_INPUT_NAME=indie_queue
-    - YEAR_FILTER_OUTPUT_QUEUES=year_output_queue
-    - SENTIMENT_FILTER_INPUT=queue
-    - SENTIMENT_FILTER_INPUT_NAME=indie_shooter_queue
-    - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positivie_queue,shooter_negative_queue
-    - LANGUAGE_FILTER_INPUT=queue
-    - LANGUAGE_FILTER_INPUT_NAME=shooter_positivie_queue
-    - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-  filter2:
-    container_name: filter2
-    image: filter:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - GENRE_FILTER_INPUT=queue
-    - GENRE_FILTER_INPUT_NAME=output_joiner
-    - GENRE_FILTER_OUTPUT_QUEUES=indie_queue,indie_shooter_queue
-    - YEAR_FILTER_INPUT=queue
-    - YEAR_FILTER_INPUT_NAME=indie_queue
-    - YEAR_FILTER_OUTPUT_QUEUES=year_output_queue
-    - SENTIMENT_FILTER_INPUT=queue
-    - SENTIMENT_FILTER_INPUT_NAME=indie_shooter_queue
-    - SENTIMENT_FILTER_OUTPUT_QUEUES=indie_positive_queue,shooter_positive_queue,shooter_negative_queue
-    - LANGUAGE_FILTER_INPUT=queue
-    - LANGUAGE_FILTER_INPUT_NAME=shooter_positive_queue
-    - LANGUAGE_FILTER_OUTPUT_QUEUES=language_output_queue
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
   client:
     container_name: client1
     image: client:latest
@@ -86,6 +38,7 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=4
+    - PLATFORM_AMOUNT=2
 
     image: server:latest
     networks:
@@ -100,6 +53,12 @@ services:
       joiner3:
         condition: service_started
       joiner4:
+        condition: service_started
+      filters1:
+        condition: service_started
+      filters2:
+        condition: service_started
+      query_5:
         condition: service_started
 
     volumes:
@@ -116,6 +75,7 @@ services:
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
+      - POST_AMOUNT=2
     image: joiner:latest
     networks:
     - testing_net
@@ -134,6 +94,7 @@ services:
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
+      - POST_AMOUNT=2
     image: joiner:latest
     networks:
     - testing_net
@@ -152,6 +113,7 @@ services:
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
+      - POST_AMOUNT=2
     image: joiner:latest
     networks:
     - testing_net
@@ -170,6 +132,7 @@ services:
       - OUTPUT_QUEUE=output_joiner
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
+      - POST_AMOUNT=2
     image: joiner:latest
     networks:
     - testing_net
@@ -178,6 +141,111 @@ services:
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+
+  filter1:
+    container_name: filter1
+    image: filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filter/config.ini:/config.ini
+    environment:
+    - NODE_ID=1
+    # GENRE FILTER ENVIRONMENT VARIABLES
+    - GENRE_PRE_AMOUNT=4
+    - INDIE_SHOOTER_CONSUMERS=2
+    - INDIE_CONSUMERS=2
+
+    # YEAR FILTER ENVIRONMENT VARIABLES
+    - YEAR_PRE_AMOUNT=2
+    - YEAR_CONSUMERS=1
+
+    # SENTIMENT FILTER ENVIRONMENT VARIABLES
+    - SENTIMENT_PRE_AMOUNT=2
+    - INDIE_POSITIVE_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=2
+
+    # LANGUAGE FILTER ENVIRONMENT VARIABLES
+    - LANGUAGE_PRE_AMOUNT=2
+    - LANGUAGE_CONSUMERS=1
+
+    # PLATFORM FILTER ENVIRONMENT VARIABLES
+    - PLATFORM_PRE_AMOUNT=1
+    - PLATFORM_CONSUMERS=1
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  filter2:
+    container_name: filter2
+    image: filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filter/config.ini:/config.ini
+    environment:
+    - NODE_ID=2
+    # GENRE FILTER ENVIRONMENT VARIABLES
+    - GENRE_PRE_AMOUNT=4
+    - INDIE_SHOOTER_CONSUMERS=2
+    - INDIE_CONSUMERS=2
+
+    # YEAR FILTER ENVIRONMENT VARIABLES
+    - YEAR_PRE_AMOUNT=2
+    - YEAR_CONSUMERS=1
+
+    # SENTIMENT FILTER ENVIRONMENT VARIABLES
+    - SENTIMENT_PRE_AMOUNT=2
+    - INDIE_POSITIVE_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=2
+
+    # LANGUAGE FILTER ENVIRONMENT VARIABLES
+    - LANGUAGE_PRE_AMOUNT=2
+    - LANGUAGE_CONSUMERS=1
+
+    # PLATFORM FILTER ENVIRONMENT VARIABLES
+    - PLATFORM_PRE_AMOUNT=1
+    - PLATFORM_CONSUMERS=1
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  query_5:
+    container_name: query5
+    image: query_5:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_5/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+    volumes:
+    - ./src/query_2/config.ini:/config.ini
+  
   query2:
     container_name: query2
     entrypoint: python3 /main.py
@@ -189,5 +257,7 @@ services:
         condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT=2
     volumes:
     - ./src/query_2/config.ini:/config.ini
+  

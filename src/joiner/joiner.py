@@ -5,8 +5,8 @@ import math
 import json
 from multiprocessing import Process, Pipe
 
+from src.mom.uniform_exchange import PublisherUniformExchange
 from src.mom.mom_exchange import SuscriberExchange
-from src.mom.mom_queue import MOMQueue
 from src.joiner.models import GameInfo, Review, JoinedData, End
 from src.joiner.storage.game_storage import GameStorage
 from src.joiner.parser import InputMessageParser
@@ -20,15 +20,19 @@ class Joiner(Process):
         output_name: str,
         data_dir: str,
         pre_amount: int,
-        pipe: Pipe,
+        post_amount: int,
+        pipe: Pipe, # type: ignore
     ):
         super().__init__()
         self._run = True
         self._input_queue = SuscriberExchange(
-            "joiner_exchange",
+            "joiner_exchange", # TODO: pls stop hardcoding this
             routing_keys=["games", routing_key],
         )
-        self._output_queue = MOMQueue(output_name)
+        self._output_queue = PublisherUniformExchange(
+            output_name,
+            {"genre": post_amount},
+        )
         self._storage = GameStorage(data_dir)
         self.pipe = pipe
 
@@ -87,8 +91,8 @@ class Joiner(Process):
             game_info = self._storage.get_from_review(review)
             joined = JoinedData(game_info, review)
             data = joined.dict()
-            self._output_queue.send_message(json.dumps(data))
-            self._to_forward[review.petition_id] += 1
+            key = self._output_queue.send_message(json.dumps(data))
+            self._to_forward[key] += 1
             self._check_and_handle_petition_finish(review.petition_id)
         except Exception as e:
             logging.error("Error joining game and review: %s", e)
@@ -99,6 +103,8 @@ class Joiner(Process):
             and self._ends_received[petition_id] == self._previous_processes_amount
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
-            self._output_queue.send_message(json.dumps(End(petition_id, self._to_forward[petition_id]).dict()))
+            # TODO: This could fails with fewer messages than consumer processes
+            msgs = {key: json.dumps(End(petition_id, self._to_forward[key]).dict()) for key in self._to_forward}
+            self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info("Total records: %s", self._processed[petition_id])

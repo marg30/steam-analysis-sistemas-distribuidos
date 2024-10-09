@@ -11,3 +11,6 @@ class StorageKeys:
     def parents(self) -> List[str]:
         """Returns the parent keys"""
         return self.keys[:-1]
+
+    def __str__(self) -> str:
+        return "/".join(self.keys)
