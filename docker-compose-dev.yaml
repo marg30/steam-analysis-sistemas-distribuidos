@@ -213,6 +213,7 @@ services:
     image: query_5:latest
     environment:
       - PYTHONUNBUFFERED=1
+      - NODE_ID=1
     entrypoint: python3 /main.py
     networks:
     - testing_net

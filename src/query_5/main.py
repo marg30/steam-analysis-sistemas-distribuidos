@@ -12,8 +12,8 @@ def main():
     logging.basicConfig(level=config.logging_level)
     input_queue = SuscriberExchange(
         "output_sentiment",
-        routing_keys=["shooter_negative_for_query_5.1"],
-        queue_name="query5",
+        routing_keys=[f"shooter_negative_for_query_5.{config.node_id}"],
+        queue_name=f"query5_{config.node_id}",
     )
 
     output_queue = MOMQueue(config.output_queue)
