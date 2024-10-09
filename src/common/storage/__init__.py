@@ -4,7 +4,7 @@ from typing import Callable
 try:
     from common.storage.sharding import ShardManager, Storageable
     from common.storage.key import StorageKeys
-except ImportError:
+except ImportError as e:
     from src.common.storage.sharding import ShardManager, Storageable
     from src.common.storage.key import StorageKeys
 
