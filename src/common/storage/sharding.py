@@ -5,7 +5,6 @@ from pathlib import Path
 try:
     from common.storage.key import StorageKeys
 except ImportError as e:
-    print(e)
     from src.common.storage.key import StorageKeys
 
 class Storageable:

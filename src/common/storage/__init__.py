@@ -5,7 +5,6 @@ try:
     from common.storage.sharding import ShardManager, Storageable
     from common.storage.key import StorageKeys
 except ImportError as e:
-    print(e)
     from src.common.storage.sharding import ShardManager, Storageable
     from src.common.storage.key import StorageKeys
 
