@@ -17,7 +17,7 @@ class InputMessageParser:
             elif message_type in [InputMessageTypes.GAME, InputMessageTypes.REVIEW]:
                 data = CsvLineParser().parse_bytes(msg[5:])
             else:
-                # Unhandled messages (e.g. Games END)
+                logging.info("Unhandled message type: %s", message_type)
                 return None
             return ModelFactory.build(data, petition_id, message_type)
         except Exception as e:

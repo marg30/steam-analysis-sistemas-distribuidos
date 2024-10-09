@@ -38,6 +38,7 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=4
+    - FILTER_AMOUNT=2
     - PLATFORM_AMOUNT=2
 
     image: server:latest
@@ -54,11 +55,9 @@ services:
         condition: service_started
       joiner4:
         condition: service_started
-      filters1:
+      filter1:
         condition: service_started
-      filters2:
-        condition: service_started
-      query_5:
+      filter2:
         condition: service_started
 
     volumes:
@@ -151,6 +150,7 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
+    - PYTHONUNBUFFERED=1
     - NODE_ID=1
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
@@ -188,6 +188,7 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
+    - PYTHONUNBUFFERED=1
     - NODE_ID=2
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
@@ -216,21 +217,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query_5:
-    container_name: query_5
-    image: query_5:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=1
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/query_5/config.ini:/config.ini
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
   query1:
     container_name: query1
     entrypoint: python3 /main.py
@@ -238,7 +224,7 @@ services:
     networks:
     - testing_net
     depends_on:
-      rabbitmq: 
+      rabbitmq:
         condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1
@@ -275,3 +261,20 @@ services:
       - PRE_AMOUNT=2
     volumes:
     - ./src/query_3/config.ini:/config.ini
+
+  query5:
+    container_name: query5
+    image: query5:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=2
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_5/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
