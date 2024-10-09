@@ -28,7 +28,7 @@ class MOMExchange:
 
 class SuscriberExchange(MOMExchange):
     def __init__(self, exchange_name, exchange_type=ExchangeType.TOPIC,
-                 host='rabbitmq', routing_keys=None):
+                 host='rabbitmq', routing_keys=None, queue_name=''):
         """
         Initializes the MOMExchange class for RabbitMQ exchange interaction.
 
@@ -41,7 +41,7 @@ class SuscriberExchange(MOMExchange):
         super().__init__(exchange_name, exchange_type, host)
         self.method_frame = None
         self.current_message = None
-        result = self.channel.queue_declare(queue='', durable=True, exclusive=True)
+        result = self.channel.queue_declare(queue=queue_name, durable=True, exclusive=True)
         self.queue_name = result.method.queue
         if routing_keys:
             for key in routing_keys:
@@ -129,7 +129,7 @@ class PublisherExchange(MOMExchange):
         super().__init__(exchange_name, exchange_type, host)
         self.sharding_fn = sharding_fn
 
-    def send_message(self, message, routing_key=None):
+    def send_message(self, message, routing_key=None) -> str:
         """
         Publishes a message to the exchange.
 
@@ -146,3 +146,4 @@ class PublisherExchange(MOMExchange):
             params["routing_key"] = self.sharding_fn(message)
         self.channel.basic_publish(**params)
         print(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")
+        return params["routing_key"]

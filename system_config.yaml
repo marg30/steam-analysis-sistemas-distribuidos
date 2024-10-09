@@ -6,3 +6,7 @@ general_config:
 services_config:
   joiner:
     amount: 4
+     # Warning: This considers the filter node always runs genre filter
+    post_process: filter
+  filter:
+    amount: 2
