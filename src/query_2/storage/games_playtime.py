@@ -1,6 +1,6 @@
 from pathlib import Path
-from src.common.storage import Storage, Storageable
-from src.common.storage.key import StorageKeys
+from common.storage import Storage, Storageable
+from common.storage.key import StorageKeys
 from dataclasses import asdict, dataclass
 import json
 

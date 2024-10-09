@@ -1,73 +1,86 @@
+from collections import defaultdict
 import json
 import signal
 import logging
-import heapq
 from pathlib import Path
-from src.mom.mom_queue import MOMQueue
-from storage.games_playtime import GamePlaytimeStorage, GamePlaytime
+from config import Query2Config
+from mom.mom_exchange import SuscriberExchange
+from mom.mom_queue import MOMQueue
+from storage.games_playtime import GamePlaytimeStorage
 
 TOP_NUMBER = 10
 
 class Top10PlaytimeAccumulator:
 
-    def __init__(self, input_queue: MOMQueue, output_mom: MOMQueue):
-        self.input_queue = input_queue
-        self.output_mom = output_mom
+    def __init__(self, config: Query2Config):
+        self.input_source = SuscriberExchange(
+            "output_year",
+            routing_keys=[f"year.1"],
+            queue_name=f"Query5_1",
+        )
+        self.output_queue = MOMQueue(config.output_queue)
         self._run = True
         self._storage = GamePlaytimeStorage(Path("/data"))
-        self._expected = {}
-        self._processed = {}
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
+        self._received_ends = defaultdict(int)
+        self._expected_ends = config.pre_amount
+        self._expected = defaultdict(int)
+        self._processed = defaultdict(int)
 
     def __handle_sigterm(self, signum, frame):
         """Handle the SIGTERM signal to gracefully shutdown."""
+        self.input_source.close()
+        self.output_queue.close()
         self._run = False
 
     def __check_finished(self, petition_id):
+        if self._received_ends[petition_id] < self._expected_ends:
+            return False
         expected = self._expected.get(petition_id, None)
         processed = self._processed.get(petition_id, 0)
         if expected is None:
             return False
         return processed >= expected
 
-
     def __handle_finish(self, petition_id):
         finished = self.__check_finished(petition_id)
+        if not finished:
+            return
         print(f"[DEBUG] {petition_id}: {finished}")
         results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
         results_dict = {"highest_playtimes": results}
-        self.output_mom.send_message(json.dumps(results_dict).encode())
+        self.output_queue.send_message(json.dumps(results_dict).encode())
 
-    def __handle_end(self, petition_id, n):
-        self._expected[petition_id] = n
+    def _handle_end_message(self, data):
+        petition_id = data["petition_id"]
+        self._received_ends[petition_id] += 1
+        self._expected[petition_id] += data["processed_records"]
         self.__handle_finish(petition_id)
 
-    def __handle(self, msg_dict):
-        """Process a game playtime message and update storage."""
-        petition_id = str(msg_dict.pop("petition_id"))
-        if "n" in msg_dict:
-            self.__handle_end(petition_id, msg_dict["n"])
-            return
-        app_id = msg_dict["app_id"]
-        app_name = msg_dict["name"]
-        average_playtime = msg_dict["average_playtime"]
-
-        # Update the game playtime in storage
+    def _process_data(self, data):
+        petition_id = str(data.pop("petition_id"))
+        app_id = data["app_id"]
+        app_name = data["name"]
+        average_playtime = data["average_playtime"]
         self._storage.save_game_playtime(petition_id, app_id, app_name, average_playtime)
-        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self.__handle_finish(petition_id)
 
     def __call__(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Top 10 Playtime Accumulator...")
         while self._run:
-            with self.input_queue.next() as msg:
+            with self.input_source.next() as msg:
                 if msg is None:
-                    break
+                    continue
                 try:
-                    msg_dict = json.loads(msg)
-                    self.__handle(msg_dict)
+                    data = json.loads(msg)
+                    if data.get('type') == 'END':
+                        self._handle_end_message(data)
+                    else:
+                        self._processed[data['petition_id']] += 1
+                        self._process_data(data)
                 except Exception as e:
                     logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-        self.input_queue.close()
-        self.output_mom.close()
+        self.input_source.close()
+        self.output_queue.close()
         logging.info("Top 10 Playtime Accumulator stopped.")

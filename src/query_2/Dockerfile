@@ -1,6 +1,6 @@
 FROM rabbitmq-python-base:0.0.1
-COPY src/mom /src/mom
-COPY src/common /src/common
+COPY src/mom /mom
+COPY src/common /common
 COPY src/query_2/ /
 
 ENTRYPOINT ["/bin/sh"]

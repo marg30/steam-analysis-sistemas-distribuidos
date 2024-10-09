@@ -1,5 +1,6 @@
 import base64
 from collections import defaultdict
+import csv
 import json
 import socket
 import enum
@@ -22,15 +23,13 @@ class OutputMessageTypes(enum.Enum):
     GAME = 0
     REVIEW = 1
     END = 2
-    GAMES_END = 3
 
 def msg_sharding(consumers_amount, msg):
     """
     Returns 'games' topic if it's a game message
     and shards reviews using msg contents.
     """
-    # TODO : change & unhardcode
-    if msg[4] == OutputMessageTypes.GAME.value or msg[4] == OutputMessageTypes.GAMES_END.value:
+    if msg[4] == OutputMessageTypes.GAME.value:
         return "games"
     return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
@@ -51,15 +50,27 @@ class Server:
             MessageTypes.End.value: self.__handle_end,
         }
         self._petition_id = 0
+        self._finished_games = False
+        
+        # Incomplete Chunks
         self._game_accumulator = None
         self._review_accumulator = None
+        
+        # Joiners
         self._joiners_amount = config.joiners_amount
         self.joiner_exchange = None
-        self._finished_games = False
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
+        self._processed = defaultdict(int)
+
+        # Platforms Filter
+        self.platform_exchange = None
         self._platform_filter_amount = config.platform_filter_amount
-        self._processed = {}
         self._platform_forward = defaultdict(int)
+
+        # Genre Filter
+        self.genre_exchange = None
+        self._genre_filter_amount = config.genre_filter_amount
+        self._genre_forward = defaultdict(int)
 
     def run(self):
         """
@@ -81,34 +92,57 @@ class Server:
                     break
                 raise
 
+    def __platform_msg(self, game_data):
+        return {
+            "petition_id": self._petition_id,
+            "platforms": dict(zip(["windows", "mac", "linux"], game_data[17:20]))
+        }
+
+    def __genre_msg(self, game_data):
+        return {
+            "petition_id": self._petition_id,
+            "app_id": int(game_data[0]),
+            "name": game_data[1],
+            "release_date": game_data[2],
+            "average_playtime": int(game_data[29]),
+            "genres": game_data[36].split(','),
+            "check_year": True
+        }
+
+
     def __handle_game(self, game_bytes):
+        # To Joiner
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.GAME.value, game_bytes
         )
         shard = self._sharding(msg)
         self.joiner_exchange.send_message(msg, routing_key=shard)
-        platform_key = self.platform_exchange.send_message(
-            json.dumps({
-                "petition_id": self._petition_id,
-                "type": "GAME",
-                "game": base64.b64encode(game_bytes).decode("utf-8")
-            })
-        )
-        self._platform_forward[platform_key] += 1
         self._processed[shard] = self._processed.get(shard, 0) + 1
+
+        # To filters
+        game_data = next(csv.reader([game_bytes.decode()], delimiter=',', quotechar='"'))
+        # Platform
+        platform_key = self.platform_exchange.send_message(json.dumps(self.__platform_msg(game_data)))
+        self._platform_forward[platform_key] += 1
+        # Genre
+        genre_key = self.genre_exchange.send_message(json.dumps(self.__genre_msg(game_data)))
+        self._genre_forward[genre_key] += 1
 
     def __notify_games_end(self):
         if self._finished_games:
             return
-        
-        msgs = {key: json.dumps(
-            {
-                "petition_id":self._petition_id,
-                "processed_records":self._platform_forward[key],
-                "type":"END",
-            }
-        ) for key in self._platform_forward}
-        self.platform_exchange.send_messages(msgs)
+        for exchange, processed in [
+            (self.platform_exchange, self._platform_forward),
+            (self.genre_exchange, self._genre_forward),
+        ]:
+            msgs = {key: json.dumps(
+                {
+                    "petition_id":self._petition_id,
+                    "processed_records":processed[key],
+                    "type":"END",
+                }
+            ) for key in processed}
+            exchange.send_messages(msgs)
         self._finished_games = True
 
     def __handle_review(self, review_bytes):
@@ -191,6 +225,10 @@ class Server:
             'platform_filter',
             consumers={"games": self._platform_filter_amount}
         )
+        self.genre_exchange = PublisherUniformExchange(
+            'genre_filter',
+            consumers={"genre": self._genre_filter_amount}
+        )
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value:
@@ -221,10 +259,10 @@ class Server:
     
 
     def terminate(self):
-        if self.joiner_exchange:
-            self.joiner_exchange.close()
-        if self.platform_exchange:
-            self.platform_exchange.close()
+        exchange: PublisherExchange
+        for exchange in [self.joiner_exchange, self.platform_exchange, self.genre_exchange]:
+            if exchange:
+                exchange.close()
 
     def __handle_sigterm(self, signum, frame):
         self._server_socket.close()

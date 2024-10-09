@@ -106,7 +106,7 @@ class GenreFilter(Filter):
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
-            "output_joiner",
+            "genre_filter",
             routing_keys=[f"genre.{config.node_id}"],
             queue_name=f"{self.filter_name}_{config.node_id}",
         )
@@ -117,12 +117,13 @@ class GenreFilter(Filter):
 
     def _process_data(self, data):
         self._log(f"Processing data: {data}")
-        self._log(f"has indie? {'Indie' in data['genres']}")
-        self._send_indie_message(data)
-        self._send_indie_shooter_message(data)
+        if 'check_year' in data:
+            self._send_indie_game_message(data)
+        else:
+            self._send_indie_shooter_message(data)
 
-    def _send_indie_message(self, data):
-        """Send a message if the genre is indie."""
+    def _send_indie_game_message(self, data):
+        """Send a message if the game genre is indie."""
         if 'Indie' in data['genres']:
             self._log(f"Indie found, sending year message.")
             msg = GameInfoSimplified.from_dict(data)
@@ -246,7 +247,4 @@ class PlatformFilter(Filter):
         self._output_message(data, 'language')
 
     def _process_data(self, data):
-        petition_id = data["petition_id"]
-        game_data = base64.b64decode(data["game"].encode("utf-8")).decode()
-        parsed_data = next(csv.reader([game_data], delimiter=',', quotechar='"'))
-        self._process_game(petition_id, *parsed_data[17:20])
+        self._process_game(data["petition_id"], **data["platforms"])

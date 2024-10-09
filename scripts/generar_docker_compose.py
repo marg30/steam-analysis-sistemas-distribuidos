@@ -63,7 +63,7 @@ BASE_JOINER = """
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY={id}
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT={post_amount}
@@ -172,8 +172,9 @@ def generate_server_service(services: dict):
             else:
                 depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
 
-    platform_amount = sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
-    env_vars += f"    - PLATFORM_AMOUNT={platform_amount}\n"
+    for pre in ["platform", "genre"]:
+      amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
+      env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
 
 def generate_joiner_service(services: dict):
