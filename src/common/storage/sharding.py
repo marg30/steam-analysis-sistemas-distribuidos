@@ -3,7 +3,7 @@ import logging
 from typing import Optional, List
 from pathlib import Path
 try:
-    from key import StorageKeys
+    from common.storage.key import StorageKeys
 except ImportError:
     from src.common.storage.key import StorageKeys
 
@@ -40,6 +40,14 @@ class ShardManager:
             logging.error("Parent keys not found: %s", shard_path)
             return None
         return self._load(shard_path, keys.keys[-1])
+
+    def _list_shards(self, keys: StorageKeys) -> List[Path]:
+        """List the keys in the shard"""
+        shard_path = self._shard_path(str(keys).split("/"))
+        if not self._shard_exists(shard_path):
+            logging.error("Keys not found: %s", shard_path)
+            return []
+        return [path for path in shard_path.iterdir()]
 
     def _shard_exists(self, shard_path: Path) -> bool:
         if shard_path in self.shards:
