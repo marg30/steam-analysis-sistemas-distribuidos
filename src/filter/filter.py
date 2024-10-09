@@ -1,3 +1,6 @@
+import base64
+import csv
+import logging
 from collections import defaultdict
 import json
 import langid
@@ -228,3 +231,31 @@ class LanguageFilter(Filter):
     def _is_english_lang(self, text):
         language, _ = langid.classify(text)
         return language == "en"
+
+class PlatformFilter(Filter):
+    filter_name = "PlatformFilter"
+
+    def _init_communication(self, config):
+        self.input_source = SuscriberExchange(
+            "platform_filter",
+            routing_keys=[f"games.{config.node_id}"],
+            queue_name=f"{self.filter_name}_{config.node_id}",
+        )
+        self.output = PublisherUniformExchange(
+            "output_platform", {"platform": config.platform_consumers}
+        )
+    
+    def _process_game(self, petition_id, windows, mac, linux):
+        data = {
+            "petition_id": petition_id,
+            "windows": windows,
+            "mac": mac,
+            "linux": linux,
+        }
+        self._output_message(data, 'language')
+
+    def _process_data(self, data):
+        petition_id = data["petition_id"]
+        game_data = base64.b64decode(data["game"].encode("utf-8")).decode()
+        parsed_data = next(csv.reader([game_data], delimiter=',', quotechar='"'))
+        self._process_game(petition_id, *parsed_data[17:20])

@@ -1,0 +1,76 @@
+from collections import defaultdict
+import json
+import signal
+import logging
+
+from mom.mom_queue import MOMQueue
+from mom.mom_exchange import SuscriberExchange
+from config import Query1Config
+from storage.platforms import PlatformsStorage
+from pathlib import Path
+
+class Run:
+
+    def __init__(self, config: Query1Config):
+        self.input_source = SuscriberExchange(
+            "output_platform",
+            routing_keys=[f"platform.1"],
+            queue_name=f"Query1_1",
+        )
+        self.output_queue = MOMQueue(config.output_queue)
+        self._run = True
+        signal.signal(signal.SIGTERM, self.__handle_sigterm)
+        self._storage = PlatformsStorage(Path("/"))
+        self._received_ends = defaultdict(int)
+        self._expected_ends = config.pre_amount
+        self._expected = defaultdict(int)
+        self._processed = defaultdict(int)
+
+    def __handle_sigterm(self, signum, frame):
+        self.input_source.close()
+        self._run = False
+
+    def __check_finished(self, petition_id):
+        if self._received_ends[petition_id] < self._expected_ends:
+            return False
+        expected = self._expected.get(petition_id, None)
+        processed = self._processed.get(petition_id, 0)
+        if expected is None:
+            return False
+        return processed >= expected
+
+
+    def __handle_finish(self, petition_id):
+        finished = self.__check_finished(petition_id)
+        if finished:
+            print(f"{self._storage.get_platforms(petition_id)}")
+            # TODO : communicate with server
+            return
+
+    def _handle_end_message(self, data):
+        petition_id = data["petition_id"]
+        self._received_ends[petition_id] += 1
+        self._expected[petition_id] += data["processed_records"]
+        self.__handle_finish(petition_id)
+
+    def _process_data(self, data):
+        petition_id = str(data.pop("petition_id"))
+        self._storage.bump_platforms(petition_id, data)
+        self.__handle_finish(petition_id)
+
+    def __call__(self):
+        while self._run:
+            with self.input_source.next() as msg:
+                if msg is None:
+                    continue
+                try:
+                    data = json.loads(msg)
+                    if data.get('type') == 'END':
+                        self._handle_end_message(data)
+                    else:
+                        self._processed[data['petition_id']] += 1
+                        self._process_data(data)
+                except Exception as e:
+                    logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
+                    return None
+        self.input_source.close()

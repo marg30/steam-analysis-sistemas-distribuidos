@@ -9,6 +9,7 @@ docker-image:
 	docker build -f ./src/pika-base.dockerfile -t "rabbitmq-python-base:0.0.1" .
 	docker build -f ./src/mom/Dockerfile -t "rabbitmq-node:latest" .
 	docker build -f ./src/server/Dockerfile -t "server:latest" .
+	docker build -f ./src/query_1/Dockerfile -t "query1:latest" .
 	docker build -f ./src/client/Dockerfile -t "client:latest" .
 	docker build -f ./src/filter/Dockerfile -t "filter:latest" .
 	docker build -f ./src/joiner/Dockerfile -t "joiner:latest" .
