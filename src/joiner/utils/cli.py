@@ -33,6 +33,12 @@ class JoinerArgumentParser(ArgumentParser):
             help='Amount of previous processes',
             type=int,
         )
+        self.add_argument(
+            '-P',
+            '--post-amount',
+            help='Amount of post processes',
+            type=int,
+        )
 
     def parse_args(self, *args, **kwargs):
         args = super().parse_args(*args, **kwargs)
@@ -40,6 +46,7 @@ class JoinerArgumentParser(ArgumentParser):
             args.routing_key = self._check_env(args.routing_key, 'ROUTING_KEY', 'routing-key')
             args.output_queue = self._check_env(args.output_queue, 'OUTPUT_QUEUE', 'output-queue')
             args.pre_amount = self._check_env(args.pre_amount, 'PRE_AMOUNT', 'pre-amount')
+            args.post_amount = self._check_env(args.post_amount, 'POST_AMOUNT', 'post-amount')
         except ArgumentError as err:
             self.error(str(err))
         return args

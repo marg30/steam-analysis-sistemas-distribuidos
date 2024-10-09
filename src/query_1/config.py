@@ -2,6 +2,7 @@ from common.config import BaseConfig
 
 LOGGING_LEVEL_KEY="LOGGING_LEVEL"
 OUTPUT_QUEUE_KEY="OUTPUT_QUEUE"
+PRE_AMOUNT_KEY="PRE_AMOUNT"
 
 class Query1Config(BaseConfig):
 
@@ -9,3 +10,4 @@ class Query1Config(BaseConfig):
         super().__init__(config_fname)
         self.logging_level = self.read(LOGGING_LEVEL_KEY)
         self.output_queue = self.read(OUTPUT_QUEUE_KEY)
+        self.pre_amount = int(self.read(PRE_AMOUNT_KEY))

@@ -13,10 +13,9 @@ FILTER_TYPES = [GENRE_FILTER, YEAR_FILTER, SENTIMENT_FILTER, LANGUAGE_FILTER, PL
 
 
 class FilterManager:
-    def __init__(self, config: FilterConfig, args):
+    def __init__(self, config: FilterConfig):
         self.config = config
         self._run = True
-        self.args = args
         self.filters = []
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
@@ -24,35 +23,24 @@ class FilterManager:
         """Sets up the filters with multiple output queues."""
         for filter_type in FILTER_TYPES:
             count = self.config.get_filter_count(filter_type)
-
-            input_type = getattr(self.args, f"{filter_type}_input_type")
-            input_source_name = getattr(self.args, f"{filter_type}_input_queue")
-            routing_keys = getattr(self.args, f"{filter_type}_routing_key")
-            exchange_type = getattr(self.args, f"{filter_type}_exchange_type")
-            output_type = getattr(self.args, f"{filter_type}_output_type")
-            output_queues_names = getattr(self.args, f"{filter_type}_output_queues").split(',')
-            
-            logging.info(f"Setting up {filter_type} filter with input: {input_source_name} and outputs: {output_queues_names}")
-            
             for _ in range(count):
-                filter_process = self.create_filter(filter_type, input_type, input_source_name, output_type, output_queues_names, exchange_type, routing_keys)
+                filter_process = self.create_filter(filter_type)
                 self.filters.append(filter_process)
 
-    def create_filter(self, filter_type, input_type, input_source_name, output_type, output_queues_names, exchange_type, routing_keys):
+    def create_filter(self, filter_type: str):
         """
         Factory method to create filters based on filter type.
         """
         if filter_type == GENRE_FILTER:
-            return GenreFilter(filter_name=GENRE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
+            return GenreFilter(self.config, self.config.genre_pre_amount)
         elif filter_type == YEAR_FILTER:
-            return YearFilter(filter_name=YEAR_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
+            return YearFilter(self.config, self.config.year_pre_amount)
         elif filter_type == SENTIMENT_FILTER:
-            return SentimentFilter(filter_name=SENTIMENT_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
+            return SentimentFilter(self.config, self.config.sentiment_pre_amount)
         elif filter_type == LANGUAGE_FILTER:
-            return LanguageFilter(filter_name=LANGUAGE_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=exchange_type, routing_keys=routing_keys)
+            return LanguageFilter(self.config, self.config.language_pre_amount)
         elif filter_type == PLATFORM_FILTER:
-            # TODO : unhardcode routing key
-            return PlatformFilter(filter_name=PLATFORM_FILTER, input_type=input_type, input_source_name=input_source_name, output_type=output_type, output_queues_names=output_queues_names, exchange_type=ExchangeType.TOPIC, routing_keys=["games"])
+            return PlatformFilter(self.config, self.config.platform_pre_amount)
         else:
             raise ValueError(f"Unknown filter type: {filter_type}")
 
