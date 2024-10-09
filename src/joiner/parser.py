@@ -14,7 +14,7 @@ class InputMessageParser:
             message_type = InputMessageTypes(int.from_bytes(msg[4:5], byteorder='big'))
             if message_type == InputMessageTypes.END:
                 data = [int.from_bytes(msg[5:9], byteorder='big')]
-            if message_type in [InputMessageTypes.GAME, InputMessageTypes.REVIEW]:
+            elif message_type in [InputMessageTypes.GAME, InputMessageTypes.REVIEW]:
                 data = CsvLineParser().parse_bytes(msg[5:])
             else:
                 # Unhandled messages (e.g. Games END)
