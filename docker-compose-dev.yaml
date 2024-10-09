@@ -58,6 +58,8 @@ services:
         condition: service_started
       filters2:
         condition: service_started
+      query_5:
+        condition: service_started
 
     volumes:
     - ./src/server/config.ini:/config.ini
@@ -201,6 +203,21 @@ services:
     # LANGUAGE FILTER ENVIRONMENT VARIABLES
     - LANGUAGE_PRE_AMOUNT=2
     - LANGUAGE_CONSUMERS=1
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  query_5:
+    container_name: query_5
+    image: query_5:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_5/config.ini:/config.ini
 
     depends_on:
       rabbitmq:
