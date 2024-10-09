@@ -138,7 +138,7 @@ class GenreFilter(Filter):
 
     def _send_indie_shooter_message(self, data):
         """Send a message for indie or shooter genres."""
-        if any(genre in data['genres'] for genre in ['Indie', 'Shooter']):
+        if any(genre in data['genres'] for genre in ['Indie', 'Action']):
             self._log(f"Indie or Shooter found, sending sentiment message.")
             msg = ReviewInfoSimplified.from_dict(data)
             self._output_message(msg, 'indie_shooter')
@@ -167,7 +167,6 @@ class YearFilter(Filter):
     def _is_from_10s_decade(self, release_data):
         year = int(release_data.split(',')[-1])
         return 2010 <= year <= 2019
-
 
 class SentimentFilter(Filter):
     filter_name = "SentimentFilter"
@@ -207,7 +206,7 @@ class SentimentFilter(Filter):
         return 'Indie' in data.genres
     
     def _is_shooter(self, data):
-        return 'Shooter' in data.genres
+        return 'Action' in data.genres
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
