@@ -243,6 +243,7 @@ services:
         condition: service_healthy
     environment:
       - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT=2
     volumes:
     - ./src/query_2/config.ini:/config.ini
   
