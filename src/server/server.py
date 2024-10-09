@@ -1,3 +1,6 @@
+import base64
+from collections import defaultdict
+import json
 import socket
 import enum
 import logging
@@ -8,7 +11,8 @@ from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import PublisherExchange, ExchangeType
+from mom.mom_exchange import PublisherExchange
+from mom.uniform_exchange import PublisherUniformExchange
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
@@ -18,6 +22,7 @@ class OutputMessageTypes(enum.Enum):
     GAME = 0
     REVIEW = 1
     END = 2
+    GAMES_END = 3
 
 def msg_sharding(consumers_amount, msg):
     """
@@ -25,7 +30,7 @@ def msg_sharding(consumers_amount, msg):
     and shards reviews using msg contents.
     """
     # TODO : change & unhardcode
-    if not msg[4]:
+    if msg[4] == OutputMessageTypes.GAME.value or msg[4] == OutputMessageTypes.GAMES_END.value:
         return "games"
     return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
@@ -49,8 +54,12 @@ class Server:
         self._game_accumulator = None
         self._review_accumulator = None
         self._joiners_amount = config.joiners_amount
+        self.joiner_exchange = None
+        self._finished_games = False
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
+        self._platform_filter_amount = config.platform_filter_amount
         self._processed = {}
+        self._platform_forward = defaultdict(int)
 
     def run(self):
         """
@@ -72,16 +81,38 @@ class Server:
                     break
                 raise
 
-
     def __handle_game(self, game_bytes):
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.GAME.value, game_bytes
         )
         shard = self._sharding(msg)
         self.joiner_exchange.send_message(msg, routing_key=shard)
+        platform_key = self.platform_exchange.send_message(
+            json.dumps({
+                "petition_id": self._petition_id,
+                "type": "GAME",
+                "game": base64.b64encode(game_bytes).decode("utf-8")
+            })
+        )
+        self._platform_forward[platform_key] += 1
         self._processed[shard] = self._processed.get(shard, 0) + 1
 
+    def __notify_games_end(self):
+        if self._finished_games:
+            return
+        
+        msgs = {key: json.dumps(
+            {
+                "petition_id":self._petition_id,
+                "processed_records":self._platform_forward[key],
+                "type":"END",
+            }
+        ) for key in self._platform_forward}
+        self.platform_exchange.send_messages(msgs)
+        self._finished_games = True
+
     def __handle_review(self, review_bytes):
+        self.__notify_games_end()
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
         )
@@ -156,6 +187,10 @@ class Server:
             'joiner_exchange',
             sharding_fn=self._sharding,
         )
+        self.platform_exchange = PublisherUniformExchange(
+            'platform_filter',
+            consumers={"games": self._platform_filter_amount}
+        )
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value:
@@ -183,6 +218,13 @@ class Server:
         c, addr = self._server_socket.accept()
         logging.info(f'action: accept_connections | result: success | ip: {addr[0]}')
         return c
+    
+
+    def terminate(self):
+        if self.joiner_exchange:
+            self.joiner_exchange.close()
+        if self.platform_exchange:
+            self.platform_exchange.close()
 
     def __handle_sigterm(self, signum, frame):
         self._server_socket.close()
@@ -190,4 +232,5 @@ class Server:
         self._shutdown_flag.value = 1
         p: Process
         for p in self._processes:
+            p.terminate()
             p.join()
