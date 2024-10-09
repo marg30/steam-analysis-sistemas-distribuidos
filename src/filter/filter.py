@@ -40,18 +40,10 @@ class Filter(Process):
         raise NotImplementedError("This method should be implemented by subclasses")
 
     def _handle_end_message(self, data):
-        self._log(f"Received end message......")
         self._ends_received[data['petition_id']] += 1
-        self._log(f"Ends received: {self._ends_received}")
-        self._log(f"Previous processes amount: {self._previous_processes_amount}")
-        self._log(f"Processed: {self._processed}")
-        self._log(f"Data: {data}")
         if self._to_process[data['petition_id']] == math.inf:
             self._to_process[data['petition_id']] = 0
         self._to_process[data['petition_id']] += data["processed_records"]
-        self._log(f"To process: {self._to_process}")
-        self._log(f"To forward: {self._to_forward}")
-        self._log(f"Ends sent: {self._ends_sent}")
         petition_id = data['petition_id']
         if (
             petition_id not in self._ends_sent
