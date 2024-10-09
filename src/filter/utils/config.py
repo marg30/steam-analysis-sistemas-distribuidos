@@ -12,6 +12,8 @@ SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS="SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS"
 SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS="SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS"
 LANGUAGE_PRE_AMOUNT="LANGUAGE_PRE_AMOUNT"
 LANGUAGE_CONSUMERS="LANGUAGE_CONSUMERS"
+PLATFORM_PRE_AMOUNT="PLATFORM_PRE_AMOUNT"
+PLATFORM_CONSUMERS="PLATFORM_CONSUMERS"
 
 class FilterConfig(BaseConfig):
     """Class to read the filter configuration dynamically"""
@@ -31,6 +33,8 @@ class FilterConfig(BaseConfig):
         self.shooter_negative_for_language_consumers = int(self.read(SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS))
         self.language_pre_amount = int(self.read(LANGUAGE_PRE_AMOUNT))
         self.language_consumers = int(self.read(LANGUAGE_CONSUMERS))
+        self.platform_pre_amount = int(self.read(PLATFORM_PRE_AMOUNT))
+        self.platform_consumers = int(self.read(PLATFORM_CONSUMERS))
 
     def get_filter_count(self, filter_name):
         """Retrieve the number of processes for a given filter"""

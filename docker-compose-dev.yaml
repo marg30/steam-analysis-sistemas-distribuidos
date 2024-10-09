@@ -38,7 +38,7 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=4
-    - FILTER_AMOUNT=2
+    - PLATFORM_AMOUNT=2
 
     image: server:latest
     networks:
@@ -169,6 +169,10 @@ services:
     - LANGUAGE_PRE_AMOUNT=1
     - LANGUAGE_CONSUMERS=1
 
+    # PLATFORM FILTER ENVIRONMENT VARIABLES
+    - PLATFORM_PRE_AMOUNT=1
+    - PLATFORM_CONSUMERS=1
+
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -202,6 +206,25 @@ services:
     - LANGUAGE_PRE_AMOUNT=1
     - LANGUAGE_CONSUMERS=1
 
+    # PLATFORM FILTER ENVIRONMENT VARIABLES
+    - PLATFORM_PRE_AMOUNT=1
+    - PLATFORM_CONSUMERS=1
+
     depends_on:
       rabbitmq:
         condition: service_healthy
+
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT=2
+    volumes:
+    - ./src/query_1/config.ini:/config.ini

@@ -3,8 +3,8 @@ import logging
 from typing import Optional, List
 from pathlib import Path
 try:
-    from key import StorageKeys
-except ImportError:
+    from common.storage.key import StorageKeys
+except ImportError as e:
     from src.common.storage.key import StorageKeys
 
 class Storageable:
