@@ -38,7 +38,7 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=4
-    - PLATFORM_AMOUNT=2
+    - FILTER_AMOUNT=2
 
     image: server:latest
     networks:
@@ -54,11 +54,9 @@ services:
         condition: service_started
       joiner4:
         condition: service_started
-      filters1:
+      filter1:
         condition: service_started
-      filters2:
-        condition: service_started
-      query_5:
+      filter2:
         condition: service_started
 
     volumes:
@@ -216,12 +214,28 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query_5:
-    container_name: query_5
-    image: query_5:latest
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT=2
+    volumes:
+    - ./src/query_1/config.ini:/config.ini
+
+  query5:
+    container_name: query5
+    image: query5:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
+      - PRE_AMOUNT=2
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -231,17 +245,3 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-  query1:
-    container_name: query1
-    entrypoint: python3 /main.py
-    image: query1:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PRE_AMOUNT=2
-    volumes:
-    - ./src/query_1/config.ini:/config.ini
