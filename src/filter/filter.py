@@ -252,12 +252,10 @@ class PlatformFilter(Filter):
             "mac": mac,
             "linux": linux,
         }
-        logging.info(f"[DEBUG] {data}")
         self._output_message(data, 'language')
 
     def _process_data(self, data):
         petition_id = data["petition_id"]
         game_data = base64.b64decode(data["game"].encode("utf-8")).decode()
-        print(game_data)
         parsed_data = next(csv.reader([game_data], delimiter=',', quotechar='"'))
         self._process_game(petition_id, *parsed_data[17:20])
