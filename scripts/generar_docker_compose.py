@@ -171,6 +171,9 @@ def generate_server_service(services: dict):
                 is_first_depends = False
             else:
                 depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
+
+    platform_amount = sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
+    env_vars += f"    - PLATFORM_AMOUNT={platform_amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
 
 def generate_joiner_service(services: dict):

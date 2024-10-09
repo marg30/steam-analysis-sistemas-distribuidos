@@ -39,6 +39,7 @@ services:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=4
     - FILTER_AMOUNT=2
+    - PLATFORM_AMOUNT=2
 
     image: server:latest
     networks:
@@ -149,6 +150,7 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
+    - PYTHONUNBUFFERED=1
     - NODE_ID=1
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
@@ -186,6 +188,7 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
+    - PYTHONUNBUFFERED=1
     - NODE_ID=2
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
