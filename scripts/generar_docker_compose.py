@@ -107,11 +107,50 @@ BASE_FILTER = """
     - LANGUAGE_PRE_AMOUNT={language_pre_amount}
     - LANGUAGE_CONSUMERS={language_consumers}
 
+    # PLATFORM FILTER ENVIRONMENT VARIABLES
+    - PLATFORM_PRE_AMOUNT={platform_pre_amount}
+    - PLATFORM_CONSUMERS={platform_consumers}
+
     depends_on:
       rabbitmq:
         condition: service_healthy
 """
 
+BASE_QUERY_1 = """
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT={pre}
+    volumes:
+    - ./src/query_1/config.ini:/config.ini
+"""
+
+BASE_QUERY_5 = """
+  query5:
+    container_name: query5
+    image: query5:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT={pre}
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_5/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+"""
 
 def generate_server_service(services: dict):
     env_vars = ""
@@ -132,18 +171,21 @@ def generate_server_service(services: dict):
                 is_first_depends = False
             else:
                 depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
+
+    platform_amount = sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
+    env_vars += f"    - PLATFORM_AMOUNT={platform_amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
 
 def generate_joiner_service(services: dict):
     base = ""
-    post_amount = sum(int(services["filters"][x]["subfilters"]["genre"]) for x in services["filters"] if x != "amount")
+    post_amount = sum(int(services["filter"][x]["subfilters"]["genre"]) for x in services["filter"] if x != "amount")
     for i in range(int(services["joiner"]["amount"])):
         base += BASE_JOINER.format(id=i+1, post_amount=post_amount)
     return base
 
 def generate_filter_service(services: dict):
     base = ""
-    filters = {k: v for k, v in services["filters"].items() if k != "amount"}
+    filters = {k: v for k, v in services["filter"].items() if k != "amount"}
     get_total_filters = lambda x: sum(int(filters[f]["subfilters"][x]) for f in filters)
     for i, filter in enumerate([k for k in filters]):
         base += BASE_FILTER.format(
@@ -159,14 +201,16 @@ def generate_filter_service(services: dict):
             shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
             shooter_negative_for_language_consumers=get_total_filters("language"),
             language_pre_amount=get_total_filters("sentiment"),
-            language_consumers=1 # TODO change this when accumulator is configured,
+            language_consumers=1, # TODO change this when accumulator is configured,
+            platform_pre_amount=1,
+            platform_consumers=1,
         )
     return base
 
 
 SERVICE_MAP = {
     "joiner": generate_joiner_service,
-    "filters": generate_filter_service,
+    "filter": generate_filter_service,
 }
 
 def generate_docker_compose(config: dict):
@@ -176,6 +220,8 @@ def generate_docker_compose(config: dict):
     base += server
     for s, config in services.items():
         base += SERVICE_MAP[s](services)
+    base += BASE_QUERY_1.format(pre=sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount"))
+    base += BASE_QUERY_5.format(pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount"))
     return base
 
 if __name__ == "__main__":
