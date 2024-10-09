@@ -78,8 +78,8 @@ BASE_JOINER = """
 """
 
 BASE_FILTER = """
-  filter{id}:
-    container_name: filter{id}
+  {name}:
+    container_name: {name}
     image: filter:latest
     entrypoint: python3 /main.py
     networks:
@@ -89,28 +89,29 @@ BASE_FILTER = """
     environment:
     - NODE_ID={id}
     # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=4
-    - INDIE_SHOOTER_CONSUMERS=2
-    - INDIE_CONSUMERS=2
+    - GENRE_PRE_AMOUNT={genre_pre_amount}
+    - INDIE_SHOOTER_CONSUMERS={indie_shooter_consumers}
+    - INDIE_CONSUMERS={indie_consumers}
 
     # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=2
-    - YEAR_CONSUMERS=1
+    - YEAR_PRE_AMOUNT={year_pre_amount}
+    - YEAR_CONSUMERS={year_consumers}
 
     # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=2
-    - INDIE_POSITIVE_CONSUMERS=2
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=2
+    - SENTIMENT_PRE_AMOUNT={sentiment_pre_amount}
+    - INDIE_POSITIVE_CONSUMERS={indie_positive_consumers}
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS={shooter_negative_for_query_5_consumers}
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS={shooter_negative_for_language_consumers}
 
     # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=1
-    - LANGUAGE_CONSUMERS=1
+    - LANGUAGE_PRE_AMOUNT={language_pre_amount}
+    - LANGUAGE_CONSUMERS={language_consumers}
 
     depends_on:
       rabbitmq:
         condition: service_healthy
 """
+
 
 def generate_server_service(services: dict):
     env_vars = ""
@@ -135,21 +136,37 @@ def generate_server_service(services: dict):
 
 def generate_joiner_service(services: dict):
     base = ""
-    post_amount = int(services[services["joiner"]["post_process"]]["amount"])
+    post_amount = sum(int(services["filters"][x]["subfilters"]["genre"]) for x in services["filters"] if x != "amount")
     for i in range(int(services["joiner"]["amount"])):
         base += BASE_JOINER.format(id=i+1, post_amount=post_amount)
     return base
 
 def generate_filter_service(services: dict):
     base = ""
-    for i in range(int(services["filter"]["amount"])):
-        base += BASE_FILTER.format(id=i+1)
+    filters = {k: v for k, v in services["filters"].items() if k != "amount"}
+    get_total_filters = lambda x: sum(int(filters[f]["subfilters"][x]) for f in filters)
+    for i, filter in enumerate([k for k in filters]):
+        base += BASE_FILTER.format(
+            id=i+1,
+            name=filter,
+            genre_pre_amount=int(services["joiner"]["amount"]),
+            indie_shooter_consumers=get_total_filters("sentiment"),
+            indie_consumers=get_total_filters("year"),
+            year_pre_amount=get_total_filters("genre"),
+            year_consumers=1, # TODO change this when accumulator is configured
+            sentiment_pre_amount=get_total_filters("genre"),
+            indie_positive_consumers=1, # TODO change this when accumulator is configured
+            shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
+            shooter_negative_for_language_consumers=get_total_filters("language"),
+            language_pre_amount=get_total_filters("sentiment"),
+            language_consumers=1 # TODO change this when accumulator is configured,
+        )
     return base
 
 
 SERVICE_MAP = {
     "joiner": generate_joiner_service,
-    "filter": generate_filter_service,
+    "filters": generate_filter_service,
 }
 
 def generate_docker_compose(config: dict):
