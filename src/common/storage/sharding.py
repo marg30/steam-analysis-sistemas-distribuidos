@@ -29,7 +29,6 @@ class ShardManager:
         """Stores content in the corresponding shard"""
         shard_path = self._shard_path(key.parents)
         if shard_path not in self.shards:
-            print("[DEBUG] NO NO NO")
             self.shards.add(shard_path)
             self._ensure_shard_path(shard_path)
         self._store(shard_path, key.keys[-1], content)
