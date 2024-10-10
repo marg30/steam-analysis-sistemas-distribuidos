@@ -54,7 +54,7 @@ class TopReviewsAccumulator:
             "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "results": [game.app_name for game in results],
+            "results": [game.app_name[0] for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
 
