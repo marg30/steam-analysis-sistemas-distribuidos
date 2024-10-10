@@ -47,7 +47,7 @@ class PercentileReviewsAccumulator:
         if not finished:
             return
         results = self._storage.get_games_in_percentile(petition_id, self.target_percentile)
-        results_dict = {"query_3_percentile_90_results": [game.dict() for game in results]}
+        results_dict = {"query_5_percentile_90_results": [game.dict() for game in results]}
         self.output_queue.send_message(json.dumps(results_dict).encode())
 
     def __handle_end(self, petition_id, n):

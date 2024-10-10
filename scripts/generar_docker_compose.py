@@ -63,7 +63,7 @@ BASE_JOINER = """
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY={id}
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT={post_amount}
@@ -155,8 +155,9 @@ def generate_server_service(services: dict):
             else:
                 depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
 
-    platform_amount = sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
-    env_vars += f"    - PLATFORM_AMOUNT={platform_amount}\n"
+    for pre in ["platform", "genre"]:
+      amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
+      env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
 
 def generate_joiner_service(services: dict):
@@ -203,24 +204,19 @@ def generate_docker_compose(config: dict):
     base += server
     for s, config in services.items():
         base += SERVICE_MAP[s](services)
-    base += BASE_QUERY.format(
-        name="query1",
-        image_name="query1",
-        folder="query_1",
-        pre=sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
-    )
-    base += BASE_QUERY.format(
-        name="query4",
-        image_name="query4",
-        folder="query_4",
-        pre=sum(int(services["filter"][x]["subfilters"]["language"]) for x in services["filter"] if x != "amount")
-    )
-    base += BASE_QUERY.format(
-        name="query5",
-        image_name="query5",
-        folder="query_5",
-        pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount")
-    )
+    for query_name, pre_dependency in [
+        ("query_1", "platform"),
+        ("query_2", "year"),
+        ("query_3", "sentiment"),
+        ("query_4", "language"),
+        ("query_5", "sentiment"),
+    ]:
+      base += BASE_QUERY.format(
+          name=query_name.replace("_", ""),
+          image_name=query_name.replace("_", ""),
+          folder=query_name,
+          pre=sum(int(services["filter"][x]["subfilters"][pre_dependency]) for x in services["filter"] if x != "amount")
+      )
     return base
 
 if __name__ == "__main__":

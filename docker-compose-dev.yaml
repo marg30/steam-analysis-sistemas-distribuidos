@@ -40,6 +40,7 @@ services:
     - JOINER_AMOUNT=4
     - FILTER_AMOUNT=2
     - PLATFORM_AMOUNT=2
+    - GENRE_AMOUNT=2
 
     image: server:latest
     networks:
@@ -71,7 +72,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY=1
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT=2
@@ -90,7 +91,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY=2
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT=2
@@ -109,7 +110,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY=3
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT=2
@@ -128,7 +129,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - ROUTING_KEY=4
-      - OUTPUT_QUEUE=output_joiner
+      - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT=2
@@ -227,6 +228,40 @@ services:
     - testing_net
     volumes:
     - ./src/query_1/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  query2:
+    container_name: query2
+    image: query2:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=2
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_2/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  query3:
+    container_name: query3
+    image: query3:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=2
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_3/config.ini:/config.ini
 
     depends_on:
       rabbitmq:

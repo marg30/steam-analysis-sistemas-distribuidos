@@ -28,6 +28,7 @@ class Run:
 
     def __handle_sigterm(self, signum, frame):
         self.input_source.close()
+        self.output_queue.close()
         self._run = False
 
     def __check_finished(self, petition_id):
@@ -72,5 +73,5 @@ class Run:
                         self._process_data(data)
                 except Exception as e:
                     logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-                    return None
         self.input_source.close()
+        self.output_queue.close()

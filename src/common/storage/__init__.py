@@ -1,6 +1,6 @@
 """Module containing logic to store and retrieve GameInfo objects"""
 from pathlib import Path
-from typing import Callable
+from typing import Callable, List
 try:
     from common.storage.sharding import ShardManager, Storageable
     from common.storage.key import StorageKeys
@@ -25,3 +25,13 @@ class Storage:
         """Retrieves a GameInfo object from a Review object"""
         data = self.shard_manager.load(keys)
         return self.load_fn(data)
+    
+    def get_in_key(self, keys: StorageKeys) -> List[str]:
+        """Retrieves a list of shards in the key"""
+        data = self.shard_manager.load_subshard(keys)
+        return data
+    
+    def get_all_in_key(self, keys: StorageKeys) -> List[Storageable]:
+        """Retrieves all Storageable objects in key"""
+        data = self.shard_manager.load_multiple(keys)
+        return [self.load_fn(item) for item in data if item]

@@ -1,4 +1,3 @@
-"""Main module for joiner package."""
 import logging
 
 from config import Query1Config
