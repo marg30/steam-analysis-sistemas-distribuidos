@@ -53,7 +53,7 @@ class Run:
                 "query": QUERY_NAME,
                 "petition_id": petition_id,
                 "end": True,
-                "result": self._storage.get_platforms(petition_id).dict()
+                "results": self._storage.get_platforms(petition_id).dict()
             }
             self.output_queue.send_message(json.dumps(data))
 

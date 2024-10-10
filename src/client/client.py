@@ -1,3 +1,5 @@
+from collections import defaultdict
+import json
 import logging
 import signal
 import socket
@@ -7,11 +9,21 @@ from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChun
 from protocol.serialization.types import MessageTypes
 from user_input import csv_chunk_generator
 
+RESULTS = [
+    "Query1 - Platforms",
+    "Query2 - Top 10 Playtime",
+    "Query3 - Top 5 Positive Indie Games",
+    "Query4 - Negative Shooters in English",
+    "Query5 - Negative Shooters 90 Percentile",
+]
+
 class Client:
     def __init__(self, config: ClientConfig):
         self._config = config
         self._sock = None
         self._shutdown_flag = False
+        self._results = defaultdict(list)
+        self._expected_results = RESULTS.copy()
         signal.signal(
             signalnum=signal.SIGTERM,
             handler=self.__handle_sigterm
@@ -46,16 +58,30 @@ class Client:
             return
         result = msg[2]
         logging.info(f"Received result: {result}")
+        if result["query"] == RESULTS[3]:
+            if result["results"]:
+                self._results[result["query"]].append(result["results"])
+            elif result["query"] not in self._results:
+                self._results[result["query"]] = []
+        else:
+            self._results[result["query"]] = result["results"]
+        if result["end"]:
+            self._expected_results.remove(result["query"])
 
     def _show_results(self, sock):
         logging.info(f"Waiting for results")
         sock.settimeout(2.0)
-        while not self._shutdown_flag:
+        while not self._shutdown_flag and self._expected_results:
             try:
                 msg = Protocol.recv(sock)
                 self._handle_result(msg)
             except socket.timeout:
                 continue
+
+    def _end_run(self):
+        with open(f"data/client-1.json", "w") as f:
+            json.dump(self._results, f)
+        logging.info(f"Final Results: {json.dumps(self._results)}")
 
     def run(self):
         try:
@@ -68,6 +94,7 @@ class Client:
                 self._send_review(self._sock)
                 self._send_end(self._sock)
                 self._show_results(self._sock)
+                self._end_run()
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:

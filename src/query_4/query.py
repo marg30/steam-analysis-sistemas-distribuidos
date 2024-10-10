@@ -53,7 +53,7 @@ class EnglishNegativeReviewsAccumulator:
             data = {
                     "query": QUERY_NAME,
                     "petition_id": petition_id,
-                    "result": [],
+                    "results": [],
                     "end": True,
             }
             self.output_queue.send_message(json.dumps(data))
@@ -83,7 +83,7 @@ class EnglishNegativeReviewsAccumulator:
         if not game.sent and game.number_reviews >= self.target_amount:
             data = {
                 "petition_id": petition_id,
-                "result": app_name,
+                "results": app_name,
                 "query": QUERY_NAME,
                 "end": petition_id in self._petition_finished,
             }
