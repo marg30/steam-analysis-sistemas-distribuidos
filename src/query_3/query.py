@@ -49,10 +49,10 @@ class TopReviewsAccumulator:
             return
         results = self._storage.get_most_reviews_games(petition_id, self.top_number)
         data = {
+            "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "query": QUERY_NAME,
-            "results": results,
+            "results": [game.app_name for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
 

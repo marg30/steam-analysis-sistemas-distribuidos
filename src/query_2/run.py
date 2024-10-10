@@ -20,7 +20,7 @@ class Top10PlaytimeAccumulator:
         )
         self.output_queue = PublisherExchange(
             "results",
-            sharding_fn=lambda x: json.loads(x)["petition_id"],
+            sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
         )
         self._run = True
         self._storage = GamePlaytimeStorage(Path("/data"))
@@ -51,9 +51,9 @@ class Top10PlaytimeAccumulator:
             return
         results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
         data = {
+            "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "query": QUERY_NAME,
             "results": results,
         }
         self.output_queue.send_message(json.dumps(data))

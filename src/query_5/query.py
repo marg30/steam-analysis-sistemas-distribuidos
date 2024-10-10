@@ -50,10 +50,10 @@ class PercentileReviewsAccumulator:
             return
         results = self._storage.get_games_in_percentile(petition_id, self.target_percentile)
         data = {
+            "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "query": QUERY_NAME,
-            "results": [game.dict() for game in results],
+            "results": [game.app_name for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
 

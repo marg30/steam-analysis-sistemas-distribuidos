@@ -20,7 +20,7 @@ class Run:
         )
         self.output_queue = PublisherExchange(
             "results",
-            sharding_fn=lambda x: json.loads(x)["petition_id"],
+            sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
         )
         self._run = True
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
