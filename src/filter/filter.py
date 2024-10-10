@@ -182,8 +182,16 @@ class YearFilter(Filter):
             self._output_message(game_info, 'year')
 
     def _is_from_10s_decade(self, release_data):
-        year = int(release_data.split(',')[-1])
-        return 2010 <= year <= 2019
+        try:
+            aux = release_data.split(',')
+            if len(aux) == 2:
+                year = int(aux[-1])
+            else:
+                year = int(aux.split(' ')[-1])
+            return 2010 <= year <= 2019
+        except Exception as e:
+            self._log(f"Error parsing release date: {e}, {release_data}")
+            return False
 
 class SentimentFilter(Filter):
     filter_name = "SentimentFilter"

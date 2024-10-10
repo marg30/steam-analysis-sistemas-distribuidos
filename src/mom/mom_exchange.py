@@ -2,6 +2,7 @@
 from enum import Enum
 from typing import Optional
 import pika
+import logging
 
 
 class ExchangeType(Enum):
@@ -15,7 +16,7 @@ class MOMExchange:
     def __init__(self, exchange_name, exchange_type=ExchangeType.FANOUT,
                  host='rabbitmq'):
         self.exchange_name = exchange_name
-        self.connection = pika.BlockingConnection(pika.ConnectionParameters(host=host))
+        self.connection = pika.BlockingConnection(pika.ConnectionParameters(host=host, heartbeat=3600))
         self.channel = self.connection.channel()
         self.channel.exchange_declare(exchange=self.exchange_name, exchange_type=exchange_type)
 
@@ -49,7 +50,7 @@ class SuscriberExchange(MOMExchange):
                     exchange=self.exchange_name, queue=self.queue_name, routing_key=key)
         else:
             self.channel.queue_bind(exchange=self.exchange_name, queue=self.queue_name)
-        print(f"[MOMExchange] Bound to exchange: {self.exchange_name} with queue: {self.queue_name}")
+        logging.debug(f"[MOMExchange] Bound to exchange: {self.exchange_name} with queue: {self.queue_name}")
 
     def receive_message(self, user_callback):
         """
@@ -62,7 +63,7 @@ class SuscriberExchange(MOMExchange):
 
         self.channel.basic_qos(prefetch_count=1)
         self.channel.basic_consume(queue=self.queue_name, on_message_callback=callback_wrapper, auto_ack=False)
-        print("[MOMExchange] Waiting for messages.")
+        logging.debug("[MOMExchange] Waiting for messages.")
         self.channel.start_consuming()
 
     def next(self):
@@ -81,7 +82,7 @@ class SuscriberExchange(MOMExchange):
 
         self.channel.basic_qos(prefetch_count=1)
         self.channel.basic_consume(queue=self.queue_name, on_message_callback=on_message, auto_ack=False)
-        print("[MOMExchange] Waiting for the next message.")
+        logging.debug("[MOMExchange] Waiting for the next message.")
         self.channel.start_consuming()  # Blocking call
 
         return self
@@ -105,7 +106,7 @@ class SuscriberExchange(MOMExchange):
 
     def _internal_callback(self, ch, method, properties, body, user_callback):
         """Internal callback that hides RabbitMQ details and calls the user-provided callback."""
-        print(f"[MOMExchange] Received: {body} from {self.queue_name}")
+        logging.debug(f"[MOMExchange] Received: {body} from {self.queue_name}")
         user_callback(body)
         ch.basic_ack(delivery_tag=method.delivery_tag)
 
@@ -145,5 +146,5 @@ class PublisherExchange(MOMExchange):
         elif self.sharding_fn:
             params["routing_key"] = self.sharding_fn(message)
         self.channel.basic_publish(**params)
-        print(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")
+        logging.debug(f"[MOMExchange] Sent message to exchange: {self.exchange_name}")
         return params["routing_key"]

@@ -16,7 +16,7 @@ class Top10PlaytimeAccumulator:
         self.input_source = SuscriberExchange(
             "output_year",
             routing_keys=[f"year.1"],
-            queue_name=f"Query5_1",
+            queue_name=f"Query2_1",
         )
         self.output_queue = PublisherExchange(
             "results",
@@ -37,6 +37,7 @@ class Top10PlaytimeAccumulator:
         self._run = False
 
     def __check_finished(self, petition_id):
+        logging.info("Checking if petition %s is finished", petition_id)
         if self._received_ends[petition_id] < self._expected_ends:
             return False
         expected = self._expected.get(petition_id, None)
@@ -48,6 +49,7 @@ class Top10PlaytimeAccumulator:
     def __handle_finish(self, petition_id):
         finished = self.__check_finished(petition_id)
         if not finished:
+            logging.info("Petition %s is not finished yet", petition_id)
             return
         results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
         data = {
@@ -57,14 +59,17 @@ class Top10PlaytimeAccumulator:
             "results": results,
         }
         self.output_queue.send_message(json.dumps(data))
+        logging.info("Finished processing petition %s", petition_id)
 
     def _handle_end_message(self, data):
+        logging.info("Handling end message: %s", data)
         petition_id = data["petition_id"]
         self._received_ends[petition_id] += 1
         self._expected[petition_id] += data["processed_records"]
         self.__handle_finish(petition_id)
 
     def _process_data(self, data):
+        logging.info("Processing data: %s", data)
         petition_id = str(data.pop("petition_id"))
         app_id = data["app_id"]
         app_name = data["name"]

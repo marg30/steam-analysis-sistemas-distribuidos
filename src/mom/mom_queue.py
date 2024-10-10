@@ -32,7 +32,7 @@ class MOMQueue:
         logging.debug(f"[MOMQueue] Sent: {message} to {self.queue_name}")
         return self.queue_name
 
-    def connect_to_rabbitmq(self, host, heartbeat=600):
+    def connect_to_rabbitmq(self, host, heartbeat=3600):
         """
         Establishes a connection to RabbitMQ.
 

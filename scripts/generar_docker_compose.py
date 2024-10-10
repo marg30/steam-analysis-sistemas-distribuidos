@@ -1,5 +1,5 @@
 import sys
-from yaml_utils import load_yaml
+import json
 
 BASE_COMPOSE = """
 name: steam-analysis
@@ -222,7 +222,8 @@ def generate_docker_compose(config: dict):
 if __name__ == "__main__":
     config_path = sys.argv[1]
     output_path = sys.argv[2]
-    config = load_yaml(config_path)
-    result = generate_docker_compose(config)
-    with open(output_path, "w") as file:
-        file.write(result)
+    with open(config_path, "r") as config_path:
+      config = json.load(config_path)
+      result = generate_docker_compose(config)
+      with open(output_path, "w") as file:
+          file.write(result)
