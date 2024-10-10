@@ -76,18 +76,22 @@ class Top10PlaytimeAccumulator:
         """Start processing messages from the input queue."""
         logging.info("Starting Top 10 Playtime Accumulator...")
         while self._run:
-            with self.input_source.next() as msg:
-                if msg is None:
-                    continue
-                try:
-                    data = json.loads(msg)
-                    if data.get('type') == 'END':
-                        self._handle_end_message(data)
-                    else:
-                        self._processed[data['petition_id']] += 1
-                        self._process_data(data)
-                except Exception as e:
-                    logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-        self.input_source.close()
-        self.output_queue.close()
+            try:
+                with self.input_source.next() as msg:
+                    if msg is None:
+                        continue
+                    try:
+                        data = json.loads(msg)
+                        if data.get('type') == 'END':
+                            self._handle_end_message(data)
+                        else:
+                            self._processed[data['petition_id']] += 1
+                            self._process_data(data)
+                    except Exception as e:
+                        logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
+            except OSError as e:
+                break
+            except Exception as e:
+                logging.error(f"[Error] {e}")
+                continue
         logging.info("Top 10 Playtime Accumulator stopped.")

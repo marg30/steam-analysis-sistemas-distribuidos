@@ -1,16 +1,17 @@
 import logging
 import signal
 import socket
-import time
 from config import ClientConfig
 from protocol import Protocol
 from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChunkMessage, EndMessage
+from protocol.serialization.types import MessageTypes
 from user_input import csv_chunk_generator
 
 class Client:
     def __init__(self, config: ClientConfig):
         self._config = config
         self._sock = None
+        self._shutdown_flag = False
         signal.signal(
             signalnum=signal.SIGTERM,
             handler=self.__handle_sigterm
@@ -22,7 +23,6 @@ class Client:
             self._config.games_batch_size,
             skip_header=True
         )
-        qty = 0
         for batch in games_chunk:
             Protocol.send(sock, GamesChunkMessage.encode(batch))
 
@@ -32,7 +32,6 @@ class Client:
             self._config.reviews_batch_size,
             skip_header=True
         )
-        qty = 0
         for batch in reviews_batches:
             Protocol.send(sock, ReviewsChunkMessage.encode(batch))
 
@@ -40,13 +39,22 @@ class Client:
         logging.info("Sending end message")
         Protocol.send(sock, EndMessage.encode())
 
+    def _handle_result(self, msg):
+        code = Protocol.code(msg)
+        if code != MessageTypes.Result.value:
+            logging.info(f"Received unexpected message with code: {code}")
+            return
+        result = msg[2]
+        logging.info(f"Received result: {result}")
+
     def _show_results(self, sock):
-        logging.info(f"[RESULTS] Waiting for results")
-        while True:
+        logging.info(f"Waiting for results")
+        sock.settimeout(2.0)
+        while not self._shutdown_flag:
             try:
                 msg = Protocol.recv(sock)
-            except Exception as e:
-                logging.error(f"Error receiving results: {e}")
+                self._handle_result(msg)
+            except socket.timeout:
                 continue
 
     def run(self):
@@ -62,7 +70,13 @@ class Client:
                 self._show_results(self._sock)
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
+        except OSError as e:
+            logging.info(f'OSError: {e}', exc_info=True)
+        except RuntimeError as e:
+            # Socket was closed
+            pass
 
     def __handle_sigterm(self, signum, frame):
+        self._shutdown_flag = True
         if self._sock:
             self._sock.close()

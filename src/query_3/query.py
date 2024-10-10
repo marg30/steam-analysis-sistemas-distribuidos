@@ -31,6 +31,8 @@ class TopReviewsAccumulator:
 
     def __handle_sigterm(self, signum, frame):
         """Handle the SIGTERM signal to gracefully shutdown."""
+        self.input_source.close()
+        self.output_queue.close()
         self._run = False
 
     def __check_finished(self, petition_id):
@@ -78,14 +80,18 @@ class TopReviewsAccumulator:
         """Start processing messages from the input queue."""
         logging.info("Starting Top Reviews Accumulator...")
         while self._run:
-            with self.input_source.next() as msg:
-                if msg is None:
-                    break
-                try:
-                    msg_dict = json.loads(msg)
-                    self.__handle(msg_dict)
-                except Exception as e:
-                    logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-        self.input_source.close()
-        self.output_queue.close()
+            try:
+                with self.input_source.next() as msg:
+                    if msg is None:
+                        break
+                    try:
+                        msg_dict = json.loads(msg)
+                        self.__handle(msg_dict)
+                    except Exception as e:
+                        logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
+            except OSError as e:
+                break
+            except Exception as e:
+                logging.error(f"[Error] {e}")
+                continue
         logging.info("Top Reviews Accumulator stopped.")
