@@ -50,7 +50,6 @@ class TopReviewsAccumulator:
         if not finished:
             return
         results = self._storage.get_most_reviews_games(petition_id, self.top_number)
-        logging.info(f"[DEBUG] {results}")
         data = {
             "query": QUERY_NAME,
             "petition_id": petition_id,
