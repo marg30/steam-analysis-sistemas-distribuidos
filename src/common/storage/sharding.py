@@ -37,9 +37,8 @@ class ShardManager:
         """Loads content from the corresponding shard"""
         shard_path = self._shard_path(keys.parents)
         if not self._shard_exists(shard_path):
-            logging.error("Parent keys not found: %s", shard_path)
+            # logging.error("Parent keys not found: %s", shard_path)
             return None
-        print(f"Path: {shard_path}, Key: {keys.keys[-1]}")
         return self._load(shard_path, keys.keys[-1])
     
     def load_multiple(self, keys: StorageKeys) -> List[Optional[bytes]]:
