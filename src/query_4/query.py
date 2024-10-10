@@ -80,7 +80,7 @@ class EnglishNegativeReviewsAccumulator:
         if game is None:
             game = Game(app_id, app_name)
         game.add_review()
-        if not game.sent and game.number_reviews >= self.target_amount:
+        if not game.sent and game.number_reviews > self.target_amount:
             data = {
                 "petition_id": petition_id,
                 "result": app_name,
@@ -89,6 +89,7 @@ class EnglishNegativeReviewsAccumulator:
             }
             self.output_queue.send_message(json.dumps(data))
             game.sent = True
+            self._sent_games[petition_id] += 1
         self._storage.save_game(petition_id, game)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
 
