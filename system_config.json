@@ -1,0 +1,51 @@
+{
+    "general_config": {
+        "system_name": "My System",
+        "data_dir": "data",
+        "logging_level": "INFO"
+    },
+    "services_config": {
+        "joiner": {
+            "amount": 2
+        },
+        "filter": {
+            "amount": 4,
+            "filter1": {
+                "subfilters": {
+                    "genre": 1,
+                    "year": 1,
+                    "sentiment": 1,
+                    "language": 1,
+                    "platform": 1
+                }
+            },
+            "filter2": {
+                "subfilters": {
+                    "genre": 1,
+                    "year": 1,
+                    "sentiment": 1,
+                    "language": 1,
+                    "platform": 1
+                }
+            },
+            "filter3": {
+                "subfilters": {
+                    "genre": 1,
+                    "year": 1,
+                    "sentiment": 1,
+                    "language": 1,
+                    "platform": 1
+                }
+            },
+            "filter4": {
+                "subfilters": {
+                    "genre": 1,
+                    "year": 1,
+                    "sentiment": 1,
+                    "language": 1,
+                    "platform": 1
+                }
+            }
+        }
+    }
+}
