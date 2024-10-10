@@ -27,6 +27,7 @@ class EnglishNegativeReviewsAccumulator:
         self._expected = defaultdict(int)
         self._processed = defaultdict(int)
         self._petition_finished = set()
+        self._sent_games = defaultdict(int)
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
@@ -48,6 +49,14 @@ class EnglishNegativeReviewsAccumulator:
         finished = self.__check_finished(petition_id)
         if not finished:
             return
+        if not self._sent_games[petition_id]:
+            data = {
+                    "query": QUERY_NAME,
+                    "petition_id": petition_id,
+                    "result": [],
+                    "end": True,
+            }
+            self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
         self._petition_finished.add(petition_id)
         # TODO: maybe clean up the storage???

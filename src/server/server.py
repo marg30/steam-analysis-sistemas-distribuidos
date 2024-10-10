@@ -17,6 +17,7 @@ from mom.uniform_exchange import PublisherUniformExchange
 
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
+from protocol.serialization.result import ResultMessage
 
 
 class OutputMessageTypes(enum.Enum):
@@ -51,7 +52,15 @@ class Server:
         }
         self._petition_id = 0
         self._finished_games = False
-        
+        self._send_finished = False
+        self._expected_results = [
+            "Query1 - Platforms",
+            "Query2 - Top 10 Playtime",
+            "Query3 - Top 5 Positive Indie Games",
+            "Query4 - Negative Shooters in English",
+            "Query5 - Negative Shooters 90 Percentile",
+        ]
+
         # Incomplete Chunks
         self._game_accumulator = None
         self._review_accumulator = None
@@ -139,7 +148,7 @@ class Server:
                     "petition_id":self._petition_id,
                     "processed_records":processed[key],
                     "type":"END",
-                } for key in processed}
+                } for key in exchange._routing_keys()}
             for key in msgs.keys():
                 end_msg = msgs[key]
                 if check_year:
@@ -167,6 +176,7 @@ class Server:
                 ),
                 routing_key=str(i),
             )
+        self._send_finished = True
 
     def __join_msg_and_petition(self, petition_id: int, msg_type: int, msg_bytes: bytes):
         return petition_id.to_bytes(4, byteorder='big') + msg_type.to_bytes(1, byteorder='big') + msg_bytes
@@ -212,6 +222,27 @@ class Server:
 
     def __handle_message(self, msg: list):
         self._handlers[Protocol.code(msg)](msg)
+    
+    def __poll_results(self, client_sock):
+        try:
+            with self.results_exchange.next() as msg:
+                if msg is None:
+                    return
+                try:
+                    result=json.loads(msg)
+                    Protocol.send(
+                        client_sock,
+                        ResultMessage().encode(result=result)
+                    )
+                    if result["end"]:
+                        self._expected_results.remove(result["query"])
+                except Exception as e:
+                    logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
+        except OSError as e:
+            return
+        except Exception as e:
+            logging.error(f"[Error] {e}")
+            return
 
     def __handle_client_connection(self, client_sock: socket.socket):
         """
@@ -239,12 +270,14 @@ class Server:
         )
         try:
             client_sock.settimeout(2.0)
-            while not self._shutdown_flag.value:
+            while not self._shutdown_flag.value and not self._send_finished:
                 try:
                     msg = Protocol.recv(client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
+            while not self._shutdown_flag.value and self._expected_results:
+                self.__poll_results(client_sock)
         except OSError as e:
             logging.info(f'action: apuesta_almacenada | result: fail | error: {e}')
         except RuntimeError as e:
@@ -252,6 +285,7 @@ class Server:
             pass
         finally:
             client_sock.close()
+            self.terminate()
 
     def __accept_new_connection(self):
         """
@@ -268,7 +302,7 @@ class Server:
 
     def terminate(self):
         exchange: PublisherExchange
-        for exchange in [self.joiner_exchange, self.platform_exchange, self.genre_exchange]:
+        for exchange in [self.joiner_exchange, self.platform_exchange, self.genre_exchange, self.results_exchange]:
             if exchange:
                 exchange.close()
 

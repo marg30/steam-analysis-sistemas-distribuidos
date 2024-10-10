@@ -43,7 +43,7 @@ class Filter(Process):
         return data["petition_id"]
 
     def _to_forward_keys(self, data):
-        return self._to_forward.keys()
+        return self.output._routing_keys()
 
     def _handle_end_message(self, data):
         end_handling_key = self.end_handling_key(data)
@@ -55,7 +55,7 @@ class Filter(Process):
         self._to_process[end_handling_key] += data["processed_records"]
 
         previous_processes = 1 if "check_year" in data else self._previous_processes_amount
-        logging.info(f"[DEBUG] END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}")
+        self._log(f"END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}")
         if (
             end_handling_key not in self._ends_sent
             and self._ends_received[end_handling_key] == previous_processes
@@ -136,8 +136,8 @@ class GenreFilter(Filter):
 
     def _to_forward_keys(self, data):
         if 'check_year' not in data:
-            return list(filter(lambda k: "shooter" in  k, self._to_forward.keys()))
-        return list(filter(lambda k: "shooter" not in  k, self._to_forward.keys()))
+            return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
+        return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
 
     def _process_data(self, data):
         self._log(f"Processing data: {data}")

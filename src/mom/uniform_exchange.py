@@ -1,6 +1,6 @@
 import logging
 import sys
-from typing import Callable, Any, Dict, List
+from typing import Dict
 try:
     from mom.mom_exchange import PublisherExchange, ExchangeType
 except ImportError:

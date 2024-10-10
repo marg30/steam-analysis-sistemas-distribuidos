@@ -71,7 +71,7 @@ class Client:
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:
-            logging.info(f'OSError: {e}', exc_info=True)
+            logging.info(f'Queue closed')
         except RuntimeError as e:
             # Socket was closed
             pass

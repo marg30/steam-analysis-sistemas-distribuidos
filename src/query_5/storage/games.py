@@ -78,9 +78,12 @@ class GameStorage(Storage):
     def get_games_in_percentile(self, petition_id:int, percentile: float):
         """Retrieve the top N games with the most reviews."""
         pc = PercentileCalculator(percentile)
+        found_games = False
         for game in self._get_games(petition_id):
             pc.new_record(game.number_reviews)
-        
+            found_games = True
+        if not found_games:
+            return []
         percentile = pc.get_percentile()
         for game in self._get_games(petition_id):
             if game.number_reviews >= percentile:

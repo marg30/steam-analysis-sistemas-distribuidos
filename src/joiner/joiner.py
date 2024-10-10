@@ -104,7 +104,7 @@ class Joiner(Process):
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps(End(petition_id, self._to_forward[key]).dict()) for key in self._to_forward}
+            msgs = {key: json.dumps(End(petition_id, self._to_forward[key]).dict()) for key in self._output_queue._routing_keys()}
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info("Total records: %s", self._processed[petition_id])
