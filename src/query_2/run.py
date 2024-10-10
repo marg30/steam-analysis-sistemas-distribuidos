@@ -4,11 +4,11 @@ import signal
 import logging
 from pathlib import Path
 from config import Query2Config
-from mom.mom_exchange import SuscriberExchange
-from mom.mom_queue import MOMQueue
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from storage.games_playtime import GamePlaytimeStorage
 
 TOP_NUMBER = 10
+QUERY_NAME = "Query2 - Top 10 Playtime"
 
 class Top10PlaytimeAccumulator:
 
@@ -18,7 +18,10 @@ class Top10PlaytimeAccumulator:
             routing_keys=[f"year.1"],
             queue_name=f"Query5_1",
         )
-        self.output_queue = MOMQueue(config.output_queue)
+        self.output_queue = PublisherExchange(
+            "results",
+            sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
+        )
         self._run = True
         self._storage = GamePlaytimeStorage(Path("/data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
@@ -47,9 +50,13 @@ class Top10PlaytimeAccumulator:
         if not finished:
             return
         results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
-        results_dict = {"highest_playtimes": results}
-        print(f"[DEBUG] {petition_id}: {finished} - {results_dict}")
-        self.output_queue.send_message(json.dumps(results_dict).encode())
+        data = {
+            "query": QUERY_NAME,
+            "petition_id": petition_id,
+            "end": True,
+            "results": results,
+        }
+        self.output_queue.send_message(json.dumps(data))
 
     def _handle_end_message(self, data):
         petition_id = data["petition_id"]

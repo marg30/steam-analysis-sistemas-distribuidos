@@ -6,6 +6,8 @@ from pathlib import Path
 from mom.mom_queue import MOMQueue
 from storage.games import GameStorage, Game
 
+QUERY_NAME = "Query4 - Negative Shooters in English"
+
 class EnglishNegativeReviewsAccumulator:
 
     def __init__(
@@ -24,6 +26,7 @@ class EnglishNegativeReviewsAccumulator:
         self._storage = GameStorage(Path("/data"))
         self._expected = defaultdict(int)
         self._processed = defaultdict(int)
+        self._petition_finished = set()
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
@@ -46,6 +49,7 @@ class EnglishNegativeReviewsAccumulator:
         if not finished:
             return
         logging.info("Finished processing petition %s", petition_id)
+        self._petition_finished.add(petition_id)
         # TODO: maybe clean up the storage???
 
     def __handle_end(self, petition_id, n):
@@ -59,6 +63,7 @@ class EnglishNegativeReviewsAccumulator:
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
+        self.__handle_finish(petition_id)
         app_id = msg_dict["app_id"]
         app_name = msg_dict["name"]
 
@@ -67,12 +72,16 @@ class EnglishNegativeReviewsAccumulator:
             game = Game(app_id, app_name)
         game.add_review()
         if not game.sent and game.number_reviews >= self.target_amount:
-            output_msg = {"petition_id": petition_id, "app_id": app_id, "name": app_name}
-            self.output_queue.send_message(json.dumps(output_msg).encode())
+            data = {
+                "petition_id": petition_id,
+                "result": app_name,
+                "query": QUERY_NAME,
+                "end": petition_id in self._petition_finished,
+            }
+            self.output_queue.send_message(json.dumps(data))
             game.sent = True
         self._storage.save_game(petition_id, game)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
-        self.__handle_finish(petition_id)
 
     def __call__(self):
         """Start processing messages from the input queue."""

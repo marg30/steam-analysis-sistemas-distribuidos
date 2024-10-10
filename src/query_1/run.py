@@ -3,11 +3,12 @@ import json
 import signal
 import logging
 
-from mom.mom_queue import MOMQueue
-from mom.mom_exchange import SuscriberExchange
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from config import Query1Config
 from storage.platforms import PlatformsStorage
 from pathlib import Path
+
+QUERY_NAME = "Query1 - Platforms"
 
 class Run:
 
@@ -17,7 +18,10 @@ class Run:
             routing_keys=[f"platform.1"],
             queue_name=f"Query1_1",
         )
-        self.output_queue = MOMQueue(config.output_queue)
+        self.output_queue = PublisherExchange(
+            "results",
+            sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
+        )
         self._run = True
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._storage = PlatformsStorage(Path("/"))
@@ -45,8 +49,13 @@ class Run:
         finished = self.__check_finished(petition_id)
         if finished:
             print(f"{self._storage.get_platforms(petition_id)}")
-            # TODO : communicate with server
-            return
+            data = {
+                "query": QUERY_NAME,
+                "petition_id": petition_id,
+                "end": True,
+                "result": self._storage.get_platforms(petition_id).dict()
+            }
+            self.output_queue.send_message(json.dumps(data))
 
     def _handle_end_message(self, data):
         petition_id = data["petition_id"]

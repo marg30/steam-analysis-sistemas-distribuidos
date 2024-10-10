@@ -6,6 +6,8 @@ from pathlib import Path
 from mom.mom_queue import MOMQueue
 from storage.games import GameStorage
 
+QUERY_NAME = "Query5 - Negative Shooters 90 Percentile"
+
 class PercentileReviewsAccumulator:
 
     def __init__(
@@ -47,8 +49,13 @@ class PercentileReviewsAccumulator:
         if not finished:
             return
         results = self._storage.get_games_in_percentile(petition_id, self.target_percentile)
-        results_dict = {"query_5_percentile_90_results": [game.dict() for game in results]}
-        self.output_queue.send_message(json.dumps(results_dict).encode())
+        data = {
+            "query": QUERY_NAME,
+            "petition_id": petition_id,
+            "end": True,
+            "results": [game.app_name for game in results],
+        }
+        self.output_queue.send_message(json.dumps(data))
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] += n
