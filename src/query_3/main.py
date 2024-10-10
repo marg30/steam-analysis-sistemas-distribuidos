@@ -1,8 +1,7 @@
 """Main module for joiner package."""
 import logging
-
-from mom.mom_exchange import ExchangeType, SuscriberExchange
-from mom.mom_queue import MOMQueue
+import json
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from config import Query3Config
 from query import TopReviewsAccumulator
 
@@ -15,7 +14,10 @@ def main():
         routing_keys=[f"indie_positive.{config.node_id}"],
         queue_name=f"indie_positive_{config.node_id}",
     )
-    output_mom = MOMQueue(config.output_queue)
+    output_mom = PublisherExchange(
+        config.output_queue,
+        sharding_fn=lambda x: json.loads(x)["petition_id"],
+    )
     TopReviewsAccumulator(
         # input_exchange,
         input_source,

@@ -7,6 +7,7 @@ from mom.mom_queue import MOMQueue
 from mom.mom_exchange import MOMExchange
 from storage.games import GameStorage
 
+QUERY_NAME = "Query3 - Top 5 Positive Indie Games"
 
 class TopReviewsAccumulator:
 
@@ -49,8 +50,13 @@ class TopReviewsAccumulator:
         if not finished:
             return
         results = self._storage.get_most_reviews_games(petition_id, self.top_number)
-        results_dict = {"query3_top_5_positive_indie": [game.dict() for game in results]}
-        self.output_queue.send_message(json.dumps(results_dict).encode())
+        data = {
+            "query": QUERY_NAME,
+            "petition_id": petition_id,
+            "end": True,
+            "results": [game.app_name for game in results],
+        }
+        self.output_queue.send_message(json.dumps(data))
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] += n

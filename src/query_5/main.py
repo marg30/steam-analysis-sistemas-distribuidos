@@ -1,8 +1,7 @@
 """Main module for query 5 package."""
 import logging
-
-from mom.mom_exchange import SuscriberExchange
-from mom.mom_queue import MOMQueue
+import json
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from config import Query5Config
 from query import PercentileReviewsAccumulator
 
@@ -16,7 +15,10 @@ def main():
         queue_name=f"query5_{config.node_id}",
     )
 
-    output_queue = MOMQueue(config.output_queue)
+    output_queue = PublisherExchange(
+        config.output_queue,
+        sharding_fn=lambda x: json.loads(x)["petition_id"],
+    )
     PercentileReviewsAccumulator(
         input_queue,
         output_queue,

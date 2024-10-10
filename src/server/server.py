@@ -12,7 +12,7 @@ from multiprocessing import Manager
 from multiprocessing import Process
 
 from protocol import Protocol, MessageTypes
-from mom.mom_exchange import PublisherExchange
+from mom.mom_exchange import PublisherExchange, SuscriberExchange
 from mom.uniform_exchange import PublisherUniformExchange
 
 from config import ServerConfig
@@ -231,6 +231,11 @@ class Server:
         self.genre_exchange = PublisherUniformExchange(
             'genre_filter',
             consumers={"genre": self._genre_filter_amount}
+        )
+        self.results_exchange = SuscriberExchange(
+            'results',
+            routing_keys=[str(self._petition_id)],
+            queue_name=f"results_{self._petition_id}",
         )
         try:
             client_sock.settimeout(2.0)
