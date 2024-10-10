@@ -83,5 +83,5 @@ class GameStorage(Storage):
         
         percentile = pc.get_percentile()
         for game in self._get_games(petition_id):
-            if game.number_reviews <= percentile:
+            if game.number_reviews >= percentile:
                 yield game
