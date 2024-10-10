@@ -78,14 +78,18 @@ class EnglishNegativeReviewsAccumulator:
         """Start processing messages from the input queue."""
         logging.info("Starting Negative Shooters in English Accumulator...")
         while self._run:
-            with self.input_queue.next() as msg:
-                if msg is None:
-                    break
-                try:
-                    msg_dict = json.loads(msg)
-                    self.__handle(msg_dict)
-                except Exception as e:
-                    logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
-        self.input_queue.close()
-        self.output_mom.close()
+            try:
+                with self.input_queue.next() as msg:
+                    if msg is None:
+                        break
+                    try:
+                        msg_dict = json.loads(msg)
+                        self.__handle(msg_dict)
+                    except Exception as e:
+                        logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
+            except OSError as e:
+                break
+            except Exception as e:
+                logging.error(f"[Error] {e}")
+                continue
         logging.info("Negative Shooters in English Accumulator stopped.")
