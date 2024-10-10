@@ -131,17 +131,20 @@ class Server:
     def __notify_games_end(self):
         if self._finished_games:
             return
-        for exchange, processed in [
-            (self.platform_exchange, self._platform_forward),
-            (self.genre_exchange, self._genre_forward),
+        for exchange, processed, check_year in [
+            (self.platform_exchange, self._platform_forward, False),
+            (self.genre_exchange, self._genre_forward, True),
         ]:
-            msgs = {key: json.dumps(
-                {
+            msgs = {key: {
                     "petition_id":self._petition_id,
                     "processed_records":processed[key],
                     "type":"END",
-                }
-            ) for key in processed}
+                } for key in processed}
+            for key in msgs.keys():
+                end_msg = msgs[key]
+                if check_year:
+                    end_msg["check_year"] = True
+                msgs[key] = json.dumps(end_msg)
             exchange.send_messages(msgs)
         self._finished_games = True
 

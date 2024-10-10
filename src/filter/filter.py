@@ -39,22 +39,38 @@ class Filter(Process):
     def _process_data(self, serialized_data):
         raise NotImplementedError("This method should be implemented by subclasses")
 
+    def end_handling_key(self, data):
+        return data["petition_id"]
+
+    def _to_forward_keys(self, data):
+        return self._to_forward.keys()
+
     def _handle_end_message(self, data):
-        self._ends_received[data['petition_id']] += 1
-        if self._to_process[data['petition_id']] == math.inf:
-            self._to_process[data['petition_id']] = 0
-        self._to_process[data['petition_id']] += data["processed_records"]
-        petition_id = data['petition_id']
+        end_handling_key = self.end_handling_key(data)
+        self._ends_received[end_handling_key] += 1
+
+        # Update to process amount
+        if self._to_process[end_handling_key] == math.inf:
+            self._to_process[end_handling_key] = 0
+        self._to_process[end_handling_key] += data["processed_records"]
+
+        previous_processes = 1 if "check_year" in data else self._previous_processes_amount
+        logging.info(f"[DEBUG] END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}")
         if (
-            petition_id not in self._ends_sent
-            and self._ends_received[petition_id] == self._previous_processes_amount
-            and self._to_process[petition_id] == self._processed[petition_id]
+            end_handling_key not in self._ends_sent
+            and self._ends_received[end_handling_key] == previous_processes
+            and self._to_process[end_handling_key] == self._processed[end_handling_key]
         ):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps({"petition_id": petition_id, "processed_records": self._to_forward[key], "type": "END"}) for key in self._to_forward}
+            msgs = {key: json.dumps({
+                "petition_id": data["petition_id"],
+                "processed_records": self._to_forward[key],
+                "type": "END"
+            }) for key in self._to_forward_keys(data)}
+            self._log(f"Sent ENDs to: {msgs.keys()}")
             self.output.send_messages(msgs)
-            self._ends_sent.add(petition_id)
-            self._log("Total records: %s", self._processed[petition_id])
+            self._ends_sent.add(end_handling_key)
+            self._log(f"Total records: {self._processed[end_handling_key]}.")
 
     def terminate(self) -> None:
         self._run = False
@@ -83,7 +99,7 @@ class Filter(Process):
                         self._log("Received end message")
                         self._handle_end_message(data)
                     else:
-                        self._processed[data['petition_id']] += 1
+                        self._processed[self.end_handling_key(data)] += 1
                         self._process_data(data)
         self._log("Filter terminated.")
         self.close()
@@ -104,6 +120,9 @@ class Filter(Process):
 class GenreFilter(Filter):
     filter_name = "GenreFilter"
 
+    def end_handling_key(self, data):
+        return str(data["petition_id"])+"_year" if "check_year" in data else data["petition_id"]
+
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
             "genre_filter",
@@ -114,6 +133,11 @@ class GenreFilter(Filter):
             "output_genre",
             {"indie_shooter": config.indie_shooter_consumers, "indie": config.indie_consumers}
         )
+
+    def _to_forward_keys(self, data):
+        if 'check_year' not in data:
+            return list(filter(lambda k: "shooter" in  k, self._to_forward.keys()))
+        return list(filter(lambda k: "shooter" not in  k, self._to_forward.keys()))
 
     def _process_data(self, data):
         self._log(f"Processing data: {data}")
