@@ -14,6 +14,7 @@ docker-image:
 	docker build -f ./src/joiner/Dockerfile -t "joiner:latest" .
 	docker build -f ./src/query_1/Dockerfile -t "query1:latest" .
 	docker build -f ./src/query_2/Dockerfile -t "query2:latest" .
+	docker build -f ./src/query_3/Dockerfile -t "query3:latest" .
 	docker build -f ./src/query_5/Dockerfile -t "query5:latest" .
 .PHONY: docker-image
 

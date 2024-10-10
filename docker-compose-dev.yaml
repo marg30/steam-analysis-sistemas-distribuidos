@@ -151,7 +151,6 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
-    - PYTHONUNBUFFERED=1
     - NODE_ID=1
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
@@ -189,7 +188,6 @@ services:
     volumes:
     - ./src/filter/config.ini:/config.ini
     environment:
-    - PYTHONUNBUFFERED=1
     - NODE_ID=2
     # GENRE FILTER ENVIRONMENT VARIABLES
     - GENRE_PRE_AMOUNT=4
@@ -218,6 +216,37 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  query1:
+    container_name: query1
+    entrypoint: python3 /main.py
+    image: query1:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PRE_AMOUNT=2
+    volumes:
+    - ./src/query_1/config.ini:/config.ini
+
+  query3:
+    container_name: query3
+    entrypoint: python3 /main.py
+    image: query3:latest
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=2
+    volumes:
+    - ./src/query_3/config.ini:/config.ini
+
   query5:
     container_name: query5
     image: query5:latest
@@ -234,33 +263,3 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
-
-  query1:
-    container_name: query1
-    entrypoint: python3 /main.py
-    image: query1:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PRE_AMOUNT=2
-    volumes:
-    - ./src/query_2/config.ini:/config.ini
-  
-  query2:
-    container_name: query2
-    entrypoint: python3 /main.py
-    image: query2:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PRE_AMOUNT=2
-    volumes:
-    - ./src/query_2/config.ini:/config.ini
