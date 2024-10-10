@@ -19,6 +19,7 @@ from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
 
+csv.field_size_limit(sys.maxsize)
 
 class OutputMessageTypes(enum.Enum):
     GAME = 0
