@@ -116,27 +116,10 @@ BASE_FILTER = """
         condition: service_healthy
 """
 
-BASE_QUERY_1 = """
-  query1:
-    container_name: query1
-    entrypoint: python3 /main.py
-    image: query1:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-    environment:
-      - PYTHONUNBUFFERED=1
-      - PRE_AMOUNT={pre}
-    volumes:
-    - ./src/query_1/config.ini:/config.ini
-"""
-
-BASE_QUERY_5 = """
-  query5:
-    container_name: query5
-    image: query5:latest
+BASE_QUERY = """
+  {name}:
+    container_name: {name}
+    image: {image_name}:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
@@ -145,7 +128,7 @@ BASE_QUERY_5 = """
     networks:
     - testing_net
     volumes:
-    - ./src/query_5/config.ini:/config.ini
+    - ./src/{folder}/config.ini:/config.ini
 
     depends_on:
       rabbitmq:
@@ -220,8 +203,24 @@ def generate_docker_compose(config: dict):
     base += server
     for s, config in services.items():
         base += SERVICE_MAP[s](services)
-    base += BASE_QUERY_1.format(pre=sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount"))
-    base += BASE_QUERY_5.format(pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount"))
+    base += BASE_QUERY.format(
+        name="query1",
+        image_name="query1",
+        folder="query_1",
+        pre=sum(int(services["filter"][x]["subfilters"]["platform"]) for x in services["filter"] if x != "amount")
+    )
+    base += BASE_QUERY.format(
+        name="query4",
+        image_name="query4",
+        folder="query_4",
+        pre=sum(int(services["filter"][x]["subfilters"]["language"]) for x in services["filter"] if x != "amount")
+    )
+    base += BASE_QUERY.format(
+        name="query5",
+        image_name="query5",
+        folder="query_5",
+        pre=sum(int(services["filter"][x]["subfilters"]["sentiment"]) for x in services["filter"] if x != "amount")
+    )
     return base
 
 if __name__ == "__main__":

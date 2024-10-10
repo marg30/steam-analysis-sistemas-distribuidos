@@ -39,6 +39,7 @@ class ShardManager:
         if not self._shard_exists(shard_path):
             logging.error("Parent keys not found: %s", shard_path)
             return None
+        print(f"Path: {shard_path}, Key: {keys.keys[-1]}")
         return self._load(shard_path, keys.keys[-1])
 
     def _list_shards(self, keys: StorageKeys) -> List[Path]:
@@ -72,5 +73,9 @@ class ShardManager:
             f.write(content.to_bytes())
 
     def _load(self, shard_path: Path, key: str) -> Optional[bytes]:
-        with open(shard_path / key, 'rb') as f:
-            return f.read()
+        try:
+            with open(shard_path / key, 'rb') as f:
+                return f.read()
+        except FileNotFoundError:
+            logging.error("Key not found: %s", key)
+            return None
