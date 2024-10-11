@@ -50,6 +50,8 @@ class FilterManager:
         """
         for filter_process in self.filters:
             filter_process.start()
+        for filter_process in self.filters:
+            filter_process.join()
 
     def stop_filters(self):
         """
@@ -58,15 +60,6 @@ class FilterManager:
         for filter_process in self.filters:
             filter_process.terminate()
             filter_process.join()
-
-    def run(self):
-        """Main loop of the filter manager"""
-        try:
-            while self._run:
-                pass
-        except KeyboardInterrupt:
-            logging.info("Shutting down filters...")
-            self.stop_filters()
 
     def __handle_sigterm(self, _signum, _frame):
         self._run = False

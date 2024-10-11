@@ -10,7 +10,6 @@ def main():
     manager = FilterManager(config)
     manager.setup_filters()
     manager.start_filters()
-    manager.run()
 
 if __name__ == "__main__":
     main()

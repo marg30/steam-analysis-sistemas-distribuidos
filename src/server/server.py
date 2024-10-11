@@ -122,6 +122,11 @@ class Server:
 
     def __handle_game(self, game_bytes):
         # To Joiner
+        game_data = next(csv.reader([game_bytes.decode()], delimiter=',', quotechar='"'))
+        if not len(game_data[36]):
+            logging.info(f"[DEBUG] Skipping {game_data[0]}")
+            return
+
         msg = self.__join_msg_and_petition(
             self._petition_id, OutputMessageTypes.GAME.value, game_bytes
         )
@@ -130,7 +135,6 @@ class Server:
         self._processed[shard] = self._processed.get(shard, 0) + 1
 
         # To filters
-        game_data = next(csv.reader([game_bytes.decode()], delimiter=',', quotechar='"'))
         # Platform
         platform_key = self.platform_exchange.send_message(json.dumps(self.__platform_msg(game_data)))
         self._platform_forward[platform_key] += 1

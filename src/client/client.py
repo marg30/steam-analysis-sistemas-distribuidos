@@ -60,7 +60,7 @@ class Client:
         logging.info(f"Received result: {result}")
         if result["query"] == RESULTS[3]:
             if result["results"]:
-                self._results[result["query"]].append(result["results"])
+                self._results[result["query"]] += result["results"]
             elif result["query"] not in self._results:
                 self._results[result["query"]] = []
         else:
@@ -98,7 +98,7 @@ class Client:
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:
-            logging.info(f'Queue closed')
+            logging.info(f'Queue closed: {e}', exc_info=True)
         except RuntimeError as e:
             # Socket was closed
             pass
