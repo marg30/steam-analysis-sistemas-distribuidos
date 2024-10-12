@@ -268,15 +268,13 @@ class PlatformFilter(Filter):
         self.output = PublisherUniformExchange(
             "output_platform", {"platform": config.platform_consumers}
         )
-    
-    def _process_game(self, petition_id, windows, mac, linux):
-        data = {
-            "petition_id": petition_id,
-            "windows": windows,
-            "mac": mac,
-            "linux": linux,
-        }
-        self._output_message(data, 'language')
 
     def _process_data(self, data):
-        self._process_game(data["petition_id"], **data["platforms"])
+        # TODO: this may accumulate in local storage
+        # and then maybe send only one message?
+        result = defaultdict(int)
+        for platforms in data["games"]:
+            for key, value in platforms.items():
+                result[key] += value
+        result["petition_id"] = data["petition_id"]
+        self._output_message(result, 'language')
