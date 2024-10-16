@@ -175,10 +175,10 @@ class YearFilter(Filter):
         )
 
     def _process_data(self, data):
-        game_info = GameInfoSimplified.from_dict(data)
-        self._log(f"Processing data: {data}")
-        if self._is_from_10s_decade(game_info.release_date):
-            self._output_message(game_info, 'year')
+        data["games"] = list(filter(lambda x: self._is_from_10s_decade(x["release_date"]), data["games"]))
+        if len(data["games"]):
+            data["type"] = "10s_decade_games"
+            self._output_message(data, 'year')
 
     def _is_from_10s_decade(self, release_data):
         try:
