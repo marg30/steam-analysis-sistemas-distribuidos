@@ -275,6 +275,6 @@ class PlatformFilter(Filter):
         result = defaultdict(int)
         for platforms in data["games"]:
             for key, value in platforms.items():
-                result[key] += value
+                result[key] += 1 if value == "True" else 0
         result["petition_id"] = data["petition_id"]
         self._output_message(result, 'language')

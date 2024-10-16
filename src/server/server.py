@@ -103,11 +103,10 @@ class Server:
 
     def __handle_games_batch(self, games_batch):
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
-        print(parsed_games)
-        filtered_games = filter(lambda x: len(x) and len(x[36]), parsed_games)
+        filtered_games = list(filter(lambda x: len(x) and len(x[36]), parsed_games))
         msg = {
             "petition_id": self._petition_id,
-            "type": OutputMessageTypes.GAME.value,
+            "type": "games",
             "games": list(map(joiner_game, filtered_games)),
         }
         joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
@@ -122,6 +121,7 @@ class Server:
         msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)),}
         genre_key = self.genre_exchange.send_message(json.dumps(msg))
         self._genre_forward[genre_key] += 1
+
 
     def __notify_games_end(self):
         if self._finished_games:
@@ -149,7 +149,7 @@ class Server:
         filtered_reviews = filter(lambda x: len(x), parsed_reviews)
         msg = {
             "petition_id": self._petition_id,
-            "type": OutputMessageTypes.REVIEW.value,
+            "type": "reviews",
             "reviews": list(map(joiner_review, filtered_reviews)),
         }
         key = self.joiner_exchange.send_message(json.dumps(msg))
@@ -160,15 +160,14 @@ class Server:
             # TODO: change & unhardcode
             processed = self._processed[str(i)] + self._processed['games']
             self.joiner_exchange.send_message(
-                self.__join_msg_and_petition(
-                    self._petition_id, OutputMessageTypes.END.value, processed.to_bytes(4, byteorder='big')
-                ),
+                json.dumps({
+                    "petition_id": self._petition_id,
+                    "type": "end",
+                    "processed_records": processed
+                }),
                 routing_key=str(i),
             )
         self._send_finished = True
-
-    def __join_msg_and_petition(self, petition_id: int, msg_type: int, msg_bytes: bytes):
-        return petition_id.to_bytes(4, byteorder='big') + msg_type.to_bytes(1, byteorder='big') + msg_bytes
 
     def __handle_batch_chunk(
         self, msg: list, apply_fn
