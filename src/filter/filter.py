@@ -93,7 +93,7 @@ class Filter(Process):
         while self._run:
             with self.input_source.next() as encoded_msg:
                 if encoded_msg:
-                    self._log(f"Received message: {encoded_msg}")
+                    self._log(f"Received message: {encoded_msg}", level=logging.DEBUG)
                     data = json.loads(encoded_msg)
                     if data.get('type') == 'END':
                         self._log("Received end message")
@@ -110,7 +110,7 @@ class Filter(Process):
                 output_data = json.dumps(data)
             else:
                 output_data = json.dumps(data.__dict__)
-            self._log(f"Sending message: {output_data}")
+            self._log(f"Sending message: {output_data}", level=logging.DEBUG)
             key = self.output.send_message(output_data, topic)
         except Exception as e:
             self._log(f"Error sending message: {e}")
@@ -140,25 +140,24 @@ class GenreFilter(Filter):
         return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
 
     def _process_data(self, data):
-        self._log(f"Processing data: {data}")
-        if 'check_year' in data:
+        if data["type"] == "genre_games":
             self._send_indie_game_message(data)
         else:
             self._send_indie_shooter_message(data)
 
     def _send_indie_game_message(self, data):
         """Send a message if the game genre is indie."""
-        if 'Indie' in data['genres']:
-            self._log(f"Indie found, sending year message.")
-            msg = GameInfoSimplified.from_dict(data)
-            self._output_message(msg, 'indie')
+        data["games"] = list(filter(lambda x: "Indie" in x["genres"], data["games"]))
+        if len(data["games"]):
+            data["type"] = "indie_games"
+            self._output_message(data, 'indie')
 
     def _send_indie_shooter_message(self, data):
         """Send a message for indie or shooter genres."""
-        if any(genre in data['genres'] for genre in ['Indie', 'Action']):
-            self._log(f"Indie or Shooter found, sending sentiment message.")
-            msg = ReviewInfoSimplified.from_dict(data)
-            self._output_message(msg, 'indie_shooter')
+        data["reviews"] = list(filter(lambda x: any(genre in x["genres"] for genre in ["Indie", "Action"]), data["reviews"]))
+        if len(data["reviews"]):
+            data["type"] = "inde_shooter_games"
+            self._output_message(data, 'indie_shooter')
 
 
 class YearFilter(Filter):

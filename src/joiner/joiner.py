@@ -98,6 +98,7 @@ class Joiner(Process):
         key = self._output_queue.send_message(json.dumps(
             {
                 "petition_id": petition_id,
+                "type": "joiner_reviews",
                 "reviews": joined_reviews
             }
         ))
