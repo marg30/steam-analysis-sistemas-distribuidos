@@ -211,26 +211,29 @@ class SentimentFilter(Filter):
         )
 
     def _process_data(self, data):
-        review_info = ReviewInfoSimplified.from_dict(data)
-        self._log(f"Processing data: {data}")
-        if self._is_positive(review_info) and self._is_indie(review_info):
+        positive_indie_data = data.copy()
+        positive_indie_data["reviews"] = list(filter(lambda x: self._is_positive(x) and self._is_indie(x), data["reviews"]))
+        if len(positive_indie_data["reviews"]):
             self._log(f"Positive indie review found, sending message.")
             self._output_message(data, "indie_positive")
-        elif not self._is_positive(review_info) and self._is_shooter(review_info):
+
+        negative_shooter_data = data.copy()
+        negative_shooter_data["reviews"] = list(filter(lambda x: not self._is_positive(x) and self._is_shooter(x), data["reviews"]))
+        if len(negative_shooter_data["reviews"]):
             self._log(f"Negative shooter review found, sending messages.")
             self._output_message(data, "shooter_negative_for_query_5")
             self._output_message(data, "shooter_negative_for_language")
+
         self._log(f"Data processed: {data}")
 
-
     def _is_positive(self, data):
-        return data.score > 0
+        return data["score"] > 0
     
     def _is_indie(self, data):
-        return 'Indie' in data.genres
+        return 'Indie' in data["genres"]
     
     def _is_shooter(self, data):
-        return 'Action' in data.genres
+        return 'Action' in data["genres"]
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
