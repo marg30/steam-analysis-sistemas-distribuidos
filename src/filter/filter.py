@@ -249,9 +249,9 @@ class LanguageFilter(Filter):
         )
 
     def _process_data(self, data):
-        review_info = ReviewInfoSimplified.from_dict(data)
         self._log(f"Processing data: {data}")
-        if self._is_english_lang(review_info.review_text):
+        data["reviews"] = list(filter(lambda x: self._is_english_lang(x["review_text"]), data["reviews"]))
+        if len(data["reviews"]):
             self._output_message(data, 'language')
 
     def _is_english_lang(self, text):
