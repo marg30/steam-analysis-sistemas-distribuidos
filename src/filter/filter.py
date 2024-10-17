@@ -121,7 +121,11 @@ class GenreFilter(Filter):
     filter_name = "GenreFilter"
 
     def end_handling_key(self, data):
-        return str(data["petition_id"])+"_year" if "check_year" in data else data["petition_id"]
+        return (
+            str(data["petition_id"])+"_year"
+            if data.get("type") == 'genre_games' or 'check_year' in data
+            else data["petition_id"]
+        )
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
@@ -135,7 +139,7 @@ class GenreFilter(Filter):
         )
 
     def _to_forward_keys(self, data):
-        if 'check_year' not in data:
+        if not data.get("type") == 'genre_games':
             return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
         return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
 
@@ -224,8 +228,6 @@ class SentimentFilter(Filter):
             self._output_message(data, "shooter_negative_for_query_5")
             self._output_message(data, "shooter_negative_for_language")
 
-        self._log(f"Data processed: {data}")
-
     def _is_positive(self, data):
         return data["score"] > 0
     
@@ -249,7 +251,6 @@ class LanguageFilter(Filter):
         )
 
     def _process_data(self, data):
-        self._log(f"Processing data: {data}")
         data["reviews"] = list(filter(lambda x: self._is_english_lang(x["review_text"]), data["reviews"]))
         if len(data["reviews"]):
             self._output_message(data, 'language')

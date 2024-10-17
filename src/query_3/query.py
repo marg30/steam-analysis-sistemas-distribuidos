@@ -69,12 +69,13 @@ class TopReviewsAccumulator:
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
-        app_id = msg_dict["app_id"]
-        app_name = msg_dict["name"]
+        for review_data in msg_dict["reviews"]:
+            app_id = review_data["app_id"]
+            app_name = review_data["name"]
 
-        # Update the game reviews in storage
-        self._storage.save_game_review(petition_id, app_id, app_name)
-        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+            # Update the game reviews in storage
+            self._storage.save_game_review(petition_id, app_id, app_name)
+            self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
 
     def __call__(self):
         """Start processing messages from the input queue."""
