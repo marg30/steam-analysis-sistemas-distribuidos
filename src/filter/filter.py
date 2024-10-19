@@ -139,12 +139,12 @@ class GenreFilter(Filter):
         )
 
     def _to_forward_keys(self, data):
-        if not data.get("type") == 'genre_games':
-            return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
-        return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
+        if data.get("type") == 'genre_games' or 'check_year' in data:
+            return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
+        return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
 
     def _process_data(self, data):
-        if data["type"] == "genre_games":
+        if data["type"] == "genre_games" or 'check_year' in data:
             self._send_indie_game_message(data)
         else:
             self._send_indie_shooter_message(data)
@@ -190,7 +190,7 @@ class YearFilter(Filter):
             if len(aux) == 2:
                 year = int(aux[-1])
             else:
-                year = int(aux.split(' ')[-1])
+                year = int(aux[0].split(' ')[-1])
             return 2010 <= year <= 2019
         except Exception as e:
             self._log(f"Error parsing release date: {e}, {release_data}")
