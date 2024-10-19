@@ -65,6 +65,7 @@ class Run:
 
     def _process_data(self, data):
         petition_id = str(data.pop("petition_id"))
+        logging.info(f"[DEBUG] {petition_id}")
         self._storage.bump_platforms(petition_id, data)
         self.__handle_finish(petition_id)
 
