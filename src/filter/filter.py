@@ -1,5 +1,3 @@
-import base64
-import csv
 import logging
 from collections import defaultdict
 import json
@@ -7,7 +5,6 @@ import langid
 import logging
 import math
 from multiprocessing import Process
-from models import GameInfoSimplified, ReviewInfoSimplified
 from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherUniformExchange
 
@@ -29,7 +26,7 @@ class Filter(Process):
         self._processed = defaultdict(int)
         self._previous_processes_amount = pre_amount
         self._to_process = defaultdict(lambda: math.inf)
-        self._to_forward = defaultdict(int)
+        self._to_forward = defaultdict(dict)
         self._ends_received = defaultdict(int)
         self._ends_sent = set()
 
@@ -64,7 +61,7 @@ class Filter(Process):
             # TODO: This could fails with fewer messages than consumer processes
             msgs = {key: json.dumps({
                 "petition_id": data["petition_id"],
-                "processed_records": self._to_forward[key],
+                "processed_records": self._to_forward[data["petition_id"]].get(key, 0),
                 "type": "END"
             }) for key in self._to_forward_keys(data)}
             self._log(f"Sent ENDs to: {msgs.keys()}")
@@ -115,7 +112,9 @@ class Filter(Process):
         except Exception as e:
             self._log(f"Error sending message: {e}")
             raise e
-        self._to_forward[key] += 1
+        petition_id = data["petition_id"]
+        processed = self._to_forward[petition_id].get(key, 0) + 1
+        self._to_forward[petition_id][key] = processed
 
 class GenreFilter(Filter):
     filter_name = "GenreFilter"

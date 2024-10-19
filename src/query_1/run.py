@@ -61,11 +61,11 @@ class Run:
         petition_id = data["petition_id"]
         self._received_ends[petition_id] += 1
         self._expected[petition_id] += data["processed_records"]
+        logging.info(f"[DEBUG] {petition_id} [{data}]: {self._received_ends[petition_id]} - {self._expected[petition_id]} - {self._processed[petition_id]}")
         self.__handle_finish(petition_id)
 
     def _process_data(self, data):
         petition_id = str(data.pop("petition_id"))
-        logging.info(f"[DEBUG] {petition_id}")
         self._storage.bump_platforms(petition_id, data)
         self.__handle_finish(petition_id)
 
