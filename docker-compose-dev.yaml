@@ -14,6 +14,9 @@ services:
     - testing_net
     ports:
       - 15672:15672
+    volumes:
+      - ./src/mom/00-loaddefinitions.conf:/etc/rabbitmq/conf.d/00-loaddefinitions.conf
+      - ./src/mom/definitions.json:/etc/rabbitmq/definitions.json
     healthcheck:
       test: ["CMD", "curl", "-f", "http://rabbitmq:15672"]
       interval: 10s
@@ -27,7 +30,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./sample_data:/data
+    - ./middle_data:/data
     depends_on:
       server:
         condition: service_started
@@ -37,10 +40,10 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - JOINER_AMOUNT=2
-    - FILTER_AMOUNT=4
-    - PLATFORM_AMOUNT=4
-    - GENRE_AMOUNT=4
+    - JOINER_AMOUNT=1
+    - FILTER_AMOUNT=1
+    - PLATFORM_AMOUNT=1
+    - GENRE_AMOUNT=1
 
     image: server:latest
     networks:
@@ -48,19 +51,6 @@ services:
     depends_on:
       rabbitmq: 
         condition: service_healthy
-      joiner1:
-        condition: service_started
-      joiner2:
-        condition: service_started
-      filter1:
-        condition: service_started
-      filter2:
-        condition: service_started
-      filter3:
-        condition: service_started
-      filter4:
-        condition: service_started
-
     volumes:
     - ./src/server/config.ini:/config.ini
     links:
@@ -75,26 +65,7 @@ services:
       - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
-      - POST_AMOUNT=4
-    image: joiner:latest
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
-
-  joiner2:
-    container_name: joiner2
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=2
-      - OUTPUT_QUEUE=genre_filter
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=4
+      - POST_AMOUNT=1
     image: joiner:latest
     networks:
     - testing_net
@@ -115,133 +86,22 @@ services:
     environment:
     - NODE_ID=1
     # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=2
-    - INDIE_SHOOTER_CONSUMERS=4
-    - INDIE_CONSUMERS=4
+    - GENRE_PRE_AMOUNT=1
+    - INDIE_SHOOTER_CONSUMERS=1
+    - INDIE_CONSUMERS=1
 
     # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=4
+    - YEAR_PRE_AMOUNT=1
     - YEAR_CONSUMERS=1
 
     # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=4
+    - SENTIMENT_PRE_AMOUNT=1
     - INDIE_POSITIVE_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=1
 
     # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=4
-    - LANGUAGE_CONSUMERS=1
-
-    # PLATFORM FILTER ENVIRONMENT VARIABLES
-    - PLATFORM_PRE_AMOUNT=1
-    - PLATFORM_CONSUMERS=1
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  filter2:
-    container_name: filter2
-    image: filter:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - NODE_ID=2
-    # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=2
-    - INDIE_SHOOTER_CONSUMERS=4
-    - INDIE_CONSUMERS=4
-
-    # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=4
-    - YEAR_CONSUMERS=1
-
-    # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=4
-    - INDIE_POSITIVE_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
-
-    # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=4
-    - LANGUAGE_CONSUMERS=1
-
-    # PLATFORM FILTER ENVIRONMENT VARIABLES
-    - PLATFORM_PRE_AMOUNT=1
-    - PLATFORM_CONSUMERS=1
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  filter3:
-    container_name: filter3
-    image: filter:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - NODE_ID=3
-    # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=2
-    - INDIE_SHOOTER_CONSUMERS=4
-    - INDIE_CONSUMERS=4
-
-    # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=4
-    - YEAR_CONSUMERS=1
-
-    # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=4
-    - INDIE_POSITIVE_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
-
-    # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=4
-    - LANGUAGE_CONSUMERS=1
-
-    # PLATFORM FILTER ENVIRONMENT VARIABLES
-    - PLATFORM_PRE_AMOUNT=1
-    - PLATFORM_CONSUMERS=1
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  filter4:
-    container_name: filter4
-    image: filter:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - NODE_ID=4
-    # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=2
-    - INDIE_SHOOTER_CONSUMERS=4
-    - INDIE_CONSUMERS=4
-
-    # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=4
-    - YEAR_CONSUMERS=1
-
-    # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=4
-    - INDIE_POSITIVE_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
-
-    # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=4
+    - LANGUAGE_PRE_AMOUNT=1
     - LANGUAGE_CONSUMERS=1
 
     # PLATFORM FILTER ENVIRONMENT VARIABLES
@@ -258,7 +118,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -275,7 +135,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -292,7 +152,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -309,7 +169,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -326,7 +186,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net

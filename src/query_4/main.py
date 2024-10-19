@@ -12,7 +12,7 @@ def main():
     input_queue = SuscriberExchange(
         "output_language",
         routing_keys=[f"language.{config.node_id}"],
-        queue_name=f"query4_{config.node_id}",
+        queue_name=f"Query4_{config.node_id}",
     )
 
     output_queue = PublisherExchange(

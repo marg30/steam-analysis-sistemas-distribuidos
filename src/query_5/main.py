@@ -12,7 +12,7 @@ def main():
     input_queue = SuscriberExchange(
         "output_sentiment",
         routing_keys=[f"shooter_negative_for_query_5.{config.node_id}"],
-        queue_name=f"query5_{config.node_id}",
+        queue_name=f"Query5_{config.node_id}",
     )
 
     output_queue = PublisherExchange(

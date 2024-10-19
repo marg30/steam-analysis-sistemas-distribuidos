@@ -12,7 +12,7 @@ def main():
     input_source = SuscriberExchange(
         "output_sentiment",
         routing_keys=[f"indie_positive.{config.node_id}"],
-        queue_name=f"indie_positive_{config.node_id}",
+        queue_name=f"Query3_{config.node_id}",
     )
     output_mom = PublisherExchange(
         config.output_queue,
