@@ -40,7 +40,7 @@ class Joiner(Process):
         self._processed = defaultdict(int)
         self._previous_processes_amount = pre_amount
         self._to_process = defaultdict(lambda: math.inf)
-        self._to_forward = defaultdict(int)
+        self._to_forward = defaultdict(dict)
         self._ends_received = defaultdict(int)
         self._ends_sent = set()
         self._handlers = {
@@ -102,7 +102,8 @@ class Joiner(Process):
                 "reviews": joined_reviews
             }
         ))
-        self._to_forward[key] += 1
+        processed = self._to_forward[petition_id].get(key, 0) + 1
+        self._to_forward[petition_id][key] = processed
         self._check_and_handle_petition_finish(petition_id)
 
     def _check_and_handle_petition_finish(self, petition_id: int):
@@ -112,7 +113,7 @@ class Joiner(Process):
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps(End(petition_id, self._to_forward[key]).dict()) for key in self._output_queue._routing_keys()}
+            msgs = {key: json.dumps(End(petition_id, self._to_forward[petition_id].get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]}")
