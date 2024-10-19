@@ -58,7 +58,6 @@ class Filter(Process):
             and self._ends_received[end_handling_key] == previous_processes
             and self._to_process[end_handling_key] == self._processed[end_handling_key]
         ):
-            # TODO: This could fails with fewer messages than consumer processes
             msgs = {key: json.dumps({
                 "petition_id": data["petition_id"],
                 "processed_records": self._to_forward[data["petition_id"]].get(key, 0),
