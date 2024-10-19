@@ -22,18 +22,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-  client:
-    container_name: client1
-    image: client:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/client/config.ini:/config.ini
-    - ./{data_dir}:/data
-    depends_on:
-      server:
-        condition: service_started
 """
 
 BASE_SERVER = """
@@ -56,9 +44,29 @@ BASE_SERVER = """
       - rabbitmq
 """
 
+
+BASE_CLIENT = """
+  client{id}:
+    container_name: client{id}
+    image: client:latest
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    {env_vars}
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./{data_dir}:/data
+    depends_on:
+      server:
+        condition: service_started
+"""
+
 BASE_JOINER = """
   joiner{id}:
     container_name: joiner{id}
+    image: joiner:latest
     entrypoint: python3 -m src.joiner.main
     environment:
       - PYTHONUNBUFFERED=1
@@ -67,7 +75,6 @@ BASE_JOINER = """
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT={post_amount}
-    image: joiner:latest
     networks:
     - testing_net
     depends_on:
@@ -135,6 +142,7 @@ BASE_QUERY = """
         condition: service_healthy
 """
 
+
 def generate_server_service(services: dict):
     env_vars = ""
     depends_on = ""
@@ -159,6 +167,17 @@ def generate_server_service(services: dict):
       amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
       env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
+
+def generate_client_service(clients: list):
+    clients_config=""
+    for idx, config in enumerate(clients, 1):
+        env_vars = ""
+        env_vars += f"- GAMES_FNAME={config['games_fname']}\n"
+        env_vars += f"    - REVIEWS_FNAME={config['reviews_fname']}\n"
+        env_vars += f"    - GAMES_BATCH_SIZE={config['games_batch_size']}\n"
+        env_vars += f"    - REVIEWS_BATCH_SIZE={config['reviews_batch_size']}\n"
+        clients_config += BASE_CLIENT.format(id=idx, env_vars=env_vars,data_dir=config["data_dir_path"])
+    return clients_config
 
 def generate_joiner_service(services: dict):
     base = ""
@@ -198,10 +217,10 @@ SERVICE_MAP = {
 }
 
 def generate_docker_compose(config: dict):
-    base = BASE_COMPOSE.format(data_dir=config["general_config"]["data_dir"])
+    base = BASE_COMPOSE
     services = config["services_config"]
-    server = generate_server_service(services)
-    base += server
+    base += generate_server_service(services)
+    base += generate_client_service(config["clients_config"])
     for s, config in services.items():
         base += SERVICE_MAP[s](services)
     for query_name, pre_dependency in [
