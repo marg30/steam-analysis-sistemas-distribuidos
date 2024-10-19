@@ -30,14 +30,14 @@ BASE_SERVER = """
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    {env_vars}
+{env_vars}
     image: server:latest
     networks:
     - testing_net
     depends_on:
       rabbitmq: 
         condition: service_healthy
-      {depends_on}
+{depends_on}
     volumes:
     - ./src/server/config.ini:/config.ini
     links:
@@ -52,7 +52,7 @@ BASE_CLIENT = """
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    {env_vars}
+{env_vars}
     networks:
     - testing_net
     volumes:
@@ -146,33 +146,22 @@ BASE_QUERY = """
 def generate_server_service(services: dict):
     env_vars = ""
     depends_on = ""
-    is_first_env = True
-    is_first_depends = True
     for s, config in services.items():
         service_name = s
         amount = int(config["amount"])
-        if is_first_env:
-          env_vars += f"- {service_name.upper()}_AMOUNT={amount}\n"
-          is_first_env = False
-        else:
-          env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
+        env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
         for i in range(amount):
-            if is_first_depends:
-                depends_on += f"{service_name}{i+1}:\n        condition: service_started\n"
-                is_first_depends = False
-            else:
-                depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
-
+            depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
     for pre in ["platform", "genre"]:
-      amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
-      env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
+        amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
+        env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
     return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
 
 def generate_client_service(clients: list):
     clients_config=""
     for idx, config in enumerate(clients, 1):
         env_vars = ""
-        env_vars += f"- GAMES_FNAME={config['games_fname']}\n"
+        env_vars += f"    - GAMES_FNAME={config['games_fname']}\n"
         env_vars += f"    - REVIEWS_FNAME={config['reviews_fname']}\n"
         env_vars += f"    - GAMES_BATCH_SIZE={config['games_batch_size']}\n"
         env_vars += f"    - REVIEWS_BATCH_SIZE={config['reviews_batch_size']}\n"
