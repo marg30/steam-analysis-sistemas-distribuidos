@@ -25,7 +25,7 @@ class Platforms(Storageable):
     def bump(self, platforms_dict) -> "Platforms":
         platforms = self.dict()
         for key in platforms_dict.keys():
-            platforms[key] = platforms.get(key, 0) + (1 if platforms_dict[key] == "True" else 0)
+            platforms[key] = platforms.get(key, 0) + platforms_dict[key]
         return Platforms(**platforms)
 
 

@@ -8,7 +8,7 @@ from multiprocessing import Process, Pipe
 from src.mom.uniform_exchange import PublisherUniformExchange
 from src.mom.mom_exchange import SuscriberExchange
 from src.joiner.models import GameInfo, Review, JoinedData, End
-from src.joiner.storage.game_storage import GameStorage
+from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
 from src.joiner.parser import InputMessageParser
 
 
@@ -43,6 +43,11 @@ class Joiner(Process):
         self._to_forward = defaultdict(int)
         self._ends_received = defaultdict(int)
         self._ends_sent = set()
+        self._handlers = {
+            "GAMES": self._handle_game,
+            "REVIEWS": self._handle_review,
+            "END": self._handle_end
+        }
 
     def terminate(self) -> None:
         self._run = False
@@ -54,48 +59,51 @@ class Joiner(Process):
     def run(self):
         """Main loop of the joiner"""
         while self._run:
-            with self._input_queue.next() as msg:
-                if msg is None:
+            with self._input_queue.next() as encoded_msg:
+                if encoded_msg is None:
                     break
-                entity = InputMessageParser.parse(msg)
-                if entity is not None:
-                    self._handle(entity)
+                data = json.loads(encoded_msg)
+                self._handle(data)
 
+    def _handle(self, msg):
+        msg_type = msg["type"].upper()
+        if msg_type not in self._handlers:
+            raise ValueError(f"Unknown entity type: {msg_type}")
+        self._handlers[msg_type](msg)
 
-    def _handle(self, entity):
-        if isinstance(entity, GameInfo):
-            self._handle_game(entity)
-        elif isinstance(entity, Review):
-            self._handle_review(entity)
-        elif isinstance(entity, End):
-            self._handle_end(entity)
-        else:
-            raise ValueError(f"Unknown entity type: {type(entity)}")
-
-
-    def _handle_game(self, game: GameInfo):
-        logging.info("Game: %s", game)
-        self._processed[game.petition_id] += 1
-        self._storage.save_game(game)
+    def _handle_game(self, games_msg: dict):
+        self._processed[games_msg["petition_id"]] += 1
+        for game in games_msg["games"]:
+            self._storage.save_game(games_msg["petition_id"], game)
 
     def _handle_end(self, end: End):
-        logging.info("End: %s", end)
-        self._to_process[end.petition_id] = end.processed_records
-        self._ends_received[end.petition_id] += 1
-        self._check_and_handle_petition_finish(end.petition_id)
+        self._to_process[end["petition_id"]] = end["processed_records"]
+        self._ends_received[end["petition_id"]] += 1
+        self._check_and_handle_petition_finish(end["petition_id"])
 
-    def _handle_review(self, review: Review):
-        logging.info("Review: %s", review)
-        self._processed[review.petition_id] += 1
-        try:
-            game_info = self._storage.get_from_review(review)
-            joined = JoinedData(game_info, review)
-            data = joined.dict()
-            key = self._output_queue.send_message(json.dumps(data))
-            self._to_forward[key] += 1
-            self._check_and_handle_petition_finish(review.petition_id)
-        except Exception as e:
-            logging.error("Error joining game and review: %s", e)
+    def _handle_review(self, reviews_msg: dict):
+        petition_id = reviews_msg["petition_id"]
+        self._processed[petition_id] += 1
+        joined_reviews = []
+        game_ids = set(map(lambda x: x["app_id"], reviews_msg["reviews"]))
+        games_info = {
+            app_id: self._storage.get(GameStorageKeys.from_fields(petition_id, app_id))
+            for app_id in game_ids
+        }
+        for review in reviews_msg["reviews"]:
+            review_app_id = review["app_id"]
+            if review_app_id not in games_info or games_info[review_app_id] is None:
+                continue
+            joined_reviews.append(JoinedData.dict(petition_id, games_info[review_app_id], review))
+        key = self._output_queue.send_message(json.dumps(
+            {
+                "petition_id": petition_id,
+                "type": "joiner_reviews",
+                "reviews": joined_reviews
+            }
+        ))
+        self._to_forward[key] += 1
+        self._check_and_handle_petition_finish(petition_id)
 
     def _check_and_handle_petition_finish(self, petition_id: int):
         if (

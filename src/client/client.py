@@ -60,7 +60,7 @@ class Client:
         logging.info(f"Received result: {result}")
         if result["query"] == RESULTS[3]:
             if result["results"]:
-                self._results[result["query"]] += result["results"]
+                self._results[result["query"]] += [result["results"]]
             elif result["query"] not in self._results:
                 self._results[result["query"]] = []
         else:

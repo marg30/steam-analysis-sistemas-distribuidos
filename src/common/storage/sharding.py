@@ -37,7 +37,6 @@ class ShardManager:
         """Loads content from the corresponding shard"""
         shard_path = self._shard_path(keys.parents)
         if not self._shard_exists(shard_path):
-            # logging.error("Parent keys not found: %s", shard_path)
             return None
         return self._load(shard_path, keys.keys[-1])
     
@@ -45,7 +44,6 @@ class ShardManager:
         """Loads content from the corresponding shard"""
         shard_path = self._shard_path(keys.keys)
         if not self._shard_exists(shard_path):
-            logging.error("Parent keys not found: %s", shard_path)
             return []
         return self._load_from_shard(shard_path, keys.keys[-1])
     
@@ -53,7 +51,6 @@ class ShardManager:
         """Loads content from the corresponding shard"""
         shard_path = self._shard_path(keys.keys)
         if not self._shard_exists(shard_path):
-            logging.error("Parent keys not found: %s", shard_path)
             return []
         return self._load_keys_from_shard(shard_path, keys.keys[-1])
 
@@ -61,7 +58,6 @@ class ShardManager:
         """List the keys in the shard"""
         shard_path = self._shard_path(str(keys).split("/"))
         if not self._shard_exists(shard_path):
-            logging.error("Keys not found: %s", shard_path)
             return []
         return [path for path in shard_path.iterdir()]
 
@@ -90,7 +86,6 @@ class ShardManager:
     def _load(self, shard_path: Path, key: str) -> Optional[bytes]:
         file_path = shard_path / key
         if not file_path.exists():
-            logging.error("File does not exist: %s", file_path)
             return None
         with open(shard_path / key, 'rb') as f:
             return f.read()

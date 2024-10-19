@@ -93,7 +93,7 @@ class Filter(Process):
         while self._run:
             with self.input_source.next() as encoded_msg:
                 if encoded_msg:
-                    self._log(f"Received message: {encoded_msg}")
+                    self._log(f"Received message: {encoded_msg}", level=logging.DEBUG)
                     data = json.loads(encoded_msg)
                     if data.get('type') == 'END':
                         self._log("Received end message")
@@ -110,7 +110,7 @@ class Filter(Process):
                 output_data = json.dumps(data)
             else:
                 output_data = json.dumps(data.__dict__)
-            self._log(f"Sending message: {output_data}")
+            self._log(f"Sending message: {output_data}", level=logging.DEBUG)
             key = self.output.send_message(output_data, topic)
         except Exception as e:
             self._log(f"Error sending message: {e}")
@@ -121,7 +121,11 @@ class GenreFilter(Filter):
     filter_name = "GenreFilter"
 
     def end_handling_key(self, data):
-        return str(data["petition_id"])+"_year" if "check_year" in data else data["petition_id"]
+        return (
+            str(data["petition_id"])+"_year"
+            if data.get("type") == 'genre_games' or 'check_year' in data
+            else data["petition_id"]
+        )
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
@@ -135,30 +139,29 @@ class GenreFilter(Filter):
         )
 
     def _to_forward_keys(self, data):
-        if 'check_year' not in data:
-            return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
-        return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
+        if data.get("type") == 'genre_games' or 'check_year' in data:
+            return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
+        return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
 
     def _process_data(self, data):
-        self._log(f"Processing data: {data}")
-        if 'check_year' in data:
+        if data["type"] == "genre_games" or 'check_year' in data:
             self._send_indie_game_message(data)
         else:
             self._send_indie_shooter_message(data)
 
     def _send_indie_game_message(self, data):
         """Send a message if the game genre is indie."""
-        if 'Indie' in data['genres']:
-            self._log(f"Indie found, sending year message.")
-            msg = GameInfoSimplified.from_dict(data)
-            self._output_message(msg, 'indie')
+        data["games"] = list(filter(lambda x: "Indie" in x["genres"], data["games"]))
+        if len(data["games"]):
+            data["type"] = "indie_games"
+            self._output_message(data, 'indie')
 
     def _send_indie_shooter_message(self, data):
         """Send a message for indie or shooter genres."""
-        if any(genre in data['genres'] for genre in ['Indie', 'Action']):
-            self._log(f"Indie or Shooter found, sending sentiment message.")
-            msg = ReviewInfoSimplified.from_dict(data)
-            self._output_message(msg, 'indie_shooter')
+        data["reviews"] = list(filter(lambda x: any(genre in x["genres"] for genre in ["Indie", "Action"]), data["reviews"]))
+        if len(data["reviews"]):
+            data["type"] = "inde_shooter_games"
+            self._output_message(data, 'indie_shooter')
 
 
 class YearFilter(Filter):
@@ -176,10 +179,10 @@ class YearFilter(Filter):
         )
 
     def _process_data(self, data):
-        game_info = GameInfoSimplified.from_dict(data)
-        self._log(f"Processing data: {data}")
-        if self._is_from_10s_decade(game_info.release_date):
-            self._output_message(game_info, 'year')
+        data["games"] = list(filter(lambda x: self._is_from_10s_decade(x["release_date"]), data["games"]))
+        if len(data["games"]):
+            data["type"] = "10s_decade_games"
+            self._output_message(data, 'year')
 
     def _is_from_10s_decade(self, release_data):
         try:
@@ -187,7 +190,7 @@ class YearFilter(Filter):
             if len(aux) == 2:
                 year = int(aux[-1])
             else:
-                year = int(aux.split(' ')[-1])
+                year = int(aux[0].split(' ')[-1])
             return 2010 <= year <= 2019
         except Exception as e:
             self._log(f"Error parsing release date: {e}, {release_data}")
@@ -212,26 +215,27 @@ class SentimentFilter(Filter):
         )
 
     def _process_data(self, data):
-        review_info = ReviewInfoSimplified.from_dict(data)
-        self._log(f"Processing data: {data}")
-        if self._is_positive(review_info) and self._is_indie(review_info):
+        positive_indie_data = data.copy()
+        positive_indie_data["reviews"] = list(filter(lambda x: self._is_positive(x) and self._is_indie(x), data["reviews"]))
+        if len(positive_indie_data["reviews"]):
             self._log(f"Positive indie review found, sending message.")
             self._output_message(data, "indie_positive")
-        elif not self._is_positive(review_info) and self._is_shooter(review_info):
+
+        negative_shooter_data = data.copy()
+        negative_shooter_data["reviews"] = list(filter(lambda x: not self._is_positive(x) and self._is_shooter(x), data["reviews"]))
+        if len(negative_shooter_data["reviews"]):
             self._log(f"Negative shooter review found, sending messages.")
             self._output_message(data, "shooter_negative_for_query_5")
             self._output_message(data, "shooter_negative_for_language")
-        self._log(f"Data processed: {data}")
-
 
     def _is_positive(self, data):
-        return data.score > 0
+        return data["score"] > 0
     
     def _is_indie(self, data):
-        return 'Indie' in data.genres
+        return 'Indie' in data["genres"]
     
     def _is_shooter(self, data):
-        return 'Action' in data.genres
+        return 'Action' in data["genres"]
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
@@ -247,9 +251,8 @@ class LanguageFilter(Filter):
         )
 
     def _process_data(self, data):
-        review_info = ReviewInfoSimplified.from_dict(data)
-        self._log(f"Processing data: {data}")
-        if self._is_english_lang(review_info.review_text):
+        data["reviews"] = list(filter(lambda x: self._is_english_lang(x["review_text"]), data["reviews"]))
+        if len(data["reviews"]):
             self._output_message(data, 'language')
 
     def _is_english_lang(self, text):
@@ -268,15 +271,13 @@ class PlatformFilter(Filter):
         self.output = PublisherUniformExchange(
             "output_platform", {"platform": config.platform_consumers}
         )
-    
-    def _process_game(self, petition_id, windows, mac, linux):
-        data = {
-            "petition_id": petition_id,
-            "windows": windows,
-            "mac": mac,
-            "linux": linux,
-        }
-        self._output_message(data, 'language')
 
     def _process_data(self, data):
-        self._process_game(data["petition_id"], **data["platforms"])
+        # TODO: this may accumulate in local storage
+        # and then maybe send only one message?
+        result = defaultdict(int)
+        for platforms in data["games"]:
+            for key, value in platforms.items():
+                result[key] += 1 if value == "True" else 0
+        result["petition_id"] = data["petition_id"]
+        self._output_message(result, 'language')

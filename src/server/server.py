@@ -1,4 +1,3 @@
-import base64
 from collections import defaultdict
 import csv
 import json
@@ -18,6 +17,8 @@ from mom.uniform_exchange import PublisherUniformExchange
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
+from model.raw import genre_game, joiner_game, joiner_review, platform_game
+import random
 
 csv.field_size_limit(sys.maxsize)
 
@@ -31,8 +32,6 @@ def msg_sharding(consumers_amount, msg):
     Returns 'games' topic if it's a game message
     and shards reviews using msg contents.
     """
-    if msg[4] == OutputMessageTypes.GAME.value:
-        return "games"
     return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
 
@@ -102,45 +101,27 @@ class Server:
                     break
                 raise
 
-    def __platform_msg(self, game_data):
-        return {
+    def __handle_games_batch(self, games_batch):
+        parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
+        filtered_games = list(filter(lambda x: len(x) and len(x[36]), parsed_games))
+        msg = {
             "petition_id": self._petition_id,
-            "platforms": dict(zip(["windows", "mac", "linux"], game_data[17:20]))
+            "type": "games",
+            "games": list(map(joiner_game, filtered_games)),
         }
-
-    def __genre_msg(self, game_data):
-        return {
-            "petition_id": self._petition_id,
-            "app_id": int(game_data[0]),
-            "name": game_data[1],
-            "release_date": game_data[2],
-            "average_playtime": int(game_data[29]),
-            "genres": game_data[36].split(','),
-            "check_year": True
-        }
-
-
-    def __handle_game(self, game_bytes):
-        # To Joiner
-        game_data = next(csv.reader([game_bytes.decode()], delimiter=',', quotechar='"'))
-        if not len(game_data[36]):
-            logging.info(f"[DEBUG] Skipping {game_data[0]}")
-            return
-
-        msg = self.__join_msg_and_petition(
-            self._petition_id, OutputMessageTypes.GAME.value, game_bytes
-        )
-        shard = self._sharding(msg)
-        self.joiner_exchange.send_message(msg, routing_key=shard)
-        self._processed[shard] = self._processed.get(shard, 0) + 1
+        joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
+        self._processed[joiner_key] += 1
 
         # To filters
         # Platform
-        platform_key = self.platform_exchange.send_message(json.dumps(self.__platform_msg(game_data)))
+        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)),}
+        platform_key = self.platform_exchange.send_message(json.dumps(msg))
         self._platform_forward[platform_key] += 1
         # Genre
-        genre_key = self.genre_exchange.send_message(json.dumps(self.__genre_msg(game_data)))
+        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)),}
+        genre_key = self.genre_exchange.send_message(json.dumps(msg))
         self._genre_forward[genre_key] += 1
+
 
     def __notify_games_end(self):
         if self._finished_games:
@@ -162,29 +143,31 @@ class Server:
             exchange.send_messages(msgs)
         self._finished_games = True
 
-    def __handle_review(self, review_bytes):
+    def __handle_reviews_batch(self, reviews_batch):
         self.__notify_games_end()
-        msg = self.__join_msg_and_petition(
-            self._petition_id, OutputMessageTypes.REVIEW.value, review_bytes
-        )
-        shard = self._sharding(msg)
-        self.joiner_exchange.send_message(msg, routing_key=shard)
-        self._processed[shard] = self._processed.get(shard, 0) + 1
+        parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
+        filtered_reviews = filter(lambda x: len(x), parsed_reviews)
+        msg = {
+            "petition_id": self._petition_id,
+            "type": "reviews",
+            "reviews": list(map(joiner_review, filtered_reviews)),
+        }
+        key = self.joiner_exchange.send_message(json.dumps(msg))
+        self._processed[key] += 1
 
     def __handle_end(self, _):
         for i in range(1, self._joiners_amount + 1):
             # TODO: change & unhardcode
             processed = self._processed[str(i)] + self._processed['games']
             self.joiner_exchange.send_message(
-                self.__join_msg_and_petition(
-                    self._petition_id, OutputMessageTypes.END.value, processed.to_bytes(4, byteorder='big')
-                ),
+                json.dumps({
+                    "petition_id": self._petition_id,
+                    "type": "end",
+                    "processed_records": processed
+                }),
                 routing_key=str(i),
             )
         self._send_finished = True
-
-    def __join_msg_and_petition(self, petition_id: int, msg_type: int, msg_bytes: bytes):
-        return petition_id.to_bytes(4, byteorder='big') + msg_type.to_bytes(1, byteorder='big') + msg_bytes
 
     def __handle_batch_chunk(
         self, msg: list, apply_fn
@@ -205,25 +188,19 @@ class Server:
             if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
                 self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
-            for record in [acumm] + data[1:last_index]:
-                if record:
-                    apply_fn(record)
+            apply_fn([acumm] + data[1:last_index])
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
             self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
-            for record in data[:-1]:
-                if record:
-                    apply_fn(record)
+            apply_fn(data[:-1])
             return
-        for record in data:
-            if record:
-                apply_fn(record)
+        apply_fn(data)
 
     def __handle_games_chunk(self, msg: list):
-        self.__handle_batch_chunk(msg, self.__handle_game)
+        self.__handle_batch_chunk(msg, self.__handle_games_batch)
 
     def __handle_reviews_chunk(self, msg: list):
-        self.__handle_batch_chunk(msg, self.__handle_review)
+        self.__handle_batch_chunk(msg, self.__handle_reviews_batch)
 
     def __handle_message(self, msg: list):
         self._handlers[Protocol.code(msg)](msg)

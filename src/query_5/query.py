@@ -53,7 +53,7 @@ class PercentileReviewsAccumulator:
             "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "results": [game.app_name[0] for game in results],
+            "results": [game.app_name for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
 
@@ -68,11 +68,12 @@ class PercentileReviewsAccumulator:
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
-        app_id = msg_dict["app_id"]
-        app_name = msg_dict["name"]
+        for data in msg_dict["reviews"]:
+            app_id = data["app_id"]
+            app_name = data["name"]
 
-        # Update the game playtime in storage
-        self._storage.save_game_review(petition_id, app_id, app_name)
+            # Update the game playtime in storage
+            self._storage.save_game_review(petition_id, app_id, app_name)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
         self.__handle_finish(petition_id)
 

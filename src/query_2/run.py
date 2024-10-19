@@ -71,10 +71,11 @@ class Top10PlaytimeAccumulator:
     def _process_data(self, data):
         logging.info("Processing data: %s", data)
         petition_id = str(data.pop("petition_id"))
-        app_id = data["app_id"]
-        app_name = data["name"]
-        average_playtime = data["average_playtime"]
-        self._storage.save_game_playtime(petition_id, app_id, app_name, average_playtime)
+        for game in data["games"]:
+            app_id = game["app_id"]
+            app_name = game["name"]
+            average_playtime = game["average_playtime"]
+            self._storage.save_game_playtime(petition_id, app_id, app_name, average_playtime)
         self.__handle_finish(petition_id)
 
     def __call__(self):

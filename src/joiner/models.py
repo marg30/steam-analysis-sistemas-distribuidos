@@ -70,25 +70,17 @@ class Review(BaseData):
 
 class JoinedData:
     """Class to represent a GameInfo object and a Review object joined"""
-    def __init__(self, game: GameInfo, review: Review):
-        self.petition_id = game.petition_id
-        self.app_id = game.app_id
-        self.name=game.name,
-        self.release_date = game.release_date
-        self.genres = game.genres
-        self.average_playtime = game.average_playtime
-        self.review_text = review.review_text
-        self.score = review.score
 
-    def dict(self):
+    @classmethod
+    def dict(self, petition_id, game, review):
         """Returns the object as a dictionary"""
         return {
-            'petition_id': self.petition_id,
-            'app_id': self.app_id,
-            'name': self.name,
-            'release_date': self.release_date,
-            'genres': self.genres,
-            'average_playtime': self.average_playtime,
-            'review_text': self.review_text,
-            'score': self.score
+            "petition_id": petition_id,
+            "app_id": game["app_id"],
+            "name": game["name"],
+            "release_date": game["release_date"],
+            "genres": game["genres"],
+            "average_playtime": game["average_playtime"],
+            "review_text": review["review_text"],
+            "score": review["score"],
         }

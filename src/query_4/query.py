@@ -72,24 +72,25 @@ class EnglishNegativeReviewsAccumulator:
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
         self.__handle_finish(petition_id)
-        app_id = msg_dict["app_id"]
-        app_name = msg_dict["name"]
+        for data in msg_dict["reviews"]:
+            app_id = data["app_id"]
+            app_name = data["name"]
 
-        game = self._storage.get_game(petition_id, app_id)
-        if game is None:
-            game = Game(app_id, app_name)
-        game.add_review()
-        if not game.sent and game.number_reviews > self.target_amount:
-            data = {
-                "petition_id": petition_id,
-                "results": app_name,
-                "query": QUERY_NAME,
-                "end": petition_id in self._petition_finished,
-            }
-            self.output_queue.send_message(json.dumps(data))
-            game.sent = True
-            self._sent_games[petition_id] += 1
-        self._storage.save_game(petition_id, game)
+            game = self._storage.get_game(petition_id, app_id)
+            if game is None:
+                game = Game(app_id, app_name)
+            game.add_review()
+            if not game.sent and game.number_reviews > self.target_amount:
+                data = {
+                    "petition_id": petition_id,
+                    "results": app_name,
+                    "query": QUERY_NAME,
+                    "end": petition_id in self._petition_finished,
+                }
+                self.output_queue.send_message(json.dumps(data))
+                game.sent = True
+                self._sent_games[petition_id] += 1
+            self._storage.save_game(petition_id, game)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
 
     def __call__(self):
