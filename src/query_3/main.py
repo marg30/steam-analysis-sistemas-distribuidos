@@ -19,7 +19,6 @@ def main():
         sharding_fn=lambda x: json.loads(x)["petition_id"],
     )
     TopReviewsAccumulator(
-        # input_exchange,
         input_source,
         output_mom,
         top_number=config.top_number,

@@ -57,6 +57,7 @@ class TopReviewsAccumulator:
             "results": [game.app_name for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
+        logging.info("Finished processing petition %s", petition_id)
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] += n

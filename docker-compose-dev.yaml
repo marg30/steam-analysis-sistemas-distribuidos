@@ -56,8 +56,49 @@ services:
     links:
       - rabbitmq
 
+  client1:
+    container_name: client1
+    image: client:latest
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_BATCH_SIZE=30000
+    - REVIEWS_BATCH_SIZE=30000
+
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./data:/data
+    depends_on:
+      server:
+        condition: service_started
+
+  client2:
+    container_name: client2
+    image: client:latest
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_BATCH_SIZE=30000
+    - REVIEWS_BATCH_SIZE=30000
+
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./data:/data
+    depends_on:
+      server:
+        condition: service_started
+
   joiner1:
     container_name: joiner1
+    image: joiner:latest
     entrypoint: python3 -m src.joiner.main
     environment:
       - PYTHONUNBUFFERED=1
@@ -65,8 +106,26 @@ services:
       - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
-      - POST_AMOUNT=1
+      - POST_AMOUNT=4
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner2:
+    container_name: joiner2
     image: joiner:latest
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=2
+      - OUTPUT_QUEUE=genre_filter
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=4
     networks:
     - testing_net
     depends_on:

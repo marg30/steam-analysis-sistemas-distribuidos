@@ -4,6 +4,22 @@
         "data_dir": "middle_data",
         "logging_level": "INFO"
     },
+    "clients_config": [
+        {
+            "data_dir_path":"data",
+            "games_fname":"little_games.csv",
+            "reviews_fname":"little_dataset.csv",
+            "games_batch_size":30000,
+            "reviews_batch_size":30000
+        },
+        {
+            "data_dir_path":"data",
+            "games_fname":"little_games.csv",
+            "reviews_fname":"little_dataset.csv",
+            "games_batch_size":30000,
+            "reviews_batch_size":30000
+        }
+    ],
     "services_config": {
         "joiner": {
             "amount": 1
