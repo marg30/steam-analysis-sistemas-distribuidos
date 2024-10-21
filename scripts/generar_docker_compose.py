@@ -17,6 +17,9 @@ services:
     - testing_net
     ports:
       - 15672:15672
+    volumes:
+      - ./src/mom/00-loaddefinitions.conf:/etc/rabbitmq/conf.d/00-loaddefinitions.conf
+      - ./src/mom/definitions.json:/etc/rabbitmq/definitions.json
     healthcheck:
       test: ["CMD", "curl", "-f", "http://rabbitmq:15672"]
       interval: 10s
@@ -37,7 +40,6 @@ BASE_SERVER = """
     depends_on:
       rabbitmq: 
         condition: service_healthy
-{depends_on}
     volumes:
     - ./src/server/config.ini:/config.ini
     links:
@@ -145,17 +147,20 @@ BASE_QUERY = """
 
 def generate_server_service(services: dict):
     env_vars = ""
-    depends_on = ""
+    is_first_env = True
     for s, config in services.items():
         service_name = s
         amount = int(config["amount"])
-        env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
-        for i in range(amount):
-            depends_on += f"      {service_name}{i+1}:\n        condition: service_started\n"
+        if is_first_env:
+          env_vars += f"- {service_name.upper()}_AMOUNT={amount}\n"
+          is_first_env = False
+        else:
+          env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
+
     for pre in ["platform", "genre"]:
-        amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
-        env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
-    return BASE_SERVER.format(env_vars=env_vars, depends_on=depends_on)
+      amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
+      env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
+    return BASE_SERVER.format(env_vars=env_vars)
 
 def generate_client_service(clients: list):
     clients_config=""

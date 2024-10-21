@@ -1,0 +1,272 @@
+{
+    "rabbit_version": "3.9.16",
+    "rabbitmq_version": "3.9.16",
+    "product_name": "RabbitMQ",
+    "product_version": "3.9.16",
+    "users": [
+        {
+            "name": "guest",
+            "password_hash": "Cj95JD3+nPw33wUL4d3LCodWZcwAxGXccaK1Rn+o8jKmiy87",
+            "hashing_algorithm": "rabbit_password_hashing_sha256",
+            "tags": [
+                "administrator"
+            ],
+            "limits": {}
+        }
+    ],
+    "vhosts": [
+        {
+            "name": "/"
+        }
+    ],
+    "permissions": [
+        {
+            "user": "guest",
+            "vhost": "/",
+            "configure": ".*",
+            "write": ".*",
+            "read": ".*"
+        }
+    ],
+    "topic_permissions": [],
+    "parameters": [],
+    "queues": [
+        {
+            "name": "joiner_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "GenreFilter_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "YearFilter_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "PlatformFilter_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "SentimentFilter_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query1_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query2_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query3_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query4_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query5_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        }
+    ],
+    "exchanges": [
+        {
+            "name": "joiner_exchange",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "genre_filter",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_genre",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "platform_filter",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_sentiment",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_platform",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_year",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_language",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        }
+    ],
+    "bindings": [
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_1",
+            "destination_type": "queue",
+            "routing_key": "1"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_1",
+            "destination_type": "queue",
+            "routing_key": "games"
+        },
+        {
+            "source": "genre_filter",
+            "vhost": "/",
+            "destination": "GenreFilter_1",
+            "destination_type": "queue",
+            "routing_key": "genre.1"
+        },
+        {
+            "source": "output_genre",
+            "vhost": "/",
+            "destination": "YearFilter_1",
+            "destination_type": "queue",
+            "routing_key": "indie.1"
+        },
+        {
+            "source": "platform_filter",
+            "vhost": "/",
+            "destination": "PlatformFilter_1",
+            "destination_type": "queue",
+            "routing_key": "games.1"
+        },
+        {
+            "source": "sentiment_filter",
+            "vhost": "/",
+            "destination": "SentimentFilter_1",
+            "destination_type": "queue",
+            "routing_key": "indie_shooter.1"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_1",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.1"
+        },
+        {
+            "source": "output_platform",
+            "vhost": "/",
+            "destination": "Query1_1",
+            "destination_type": "queue",
+            "routing_key": "platform.1"
+        },
+        {
+            "source": "output_year",
+            "vhost": "/",
+            "destination": "Query2_1",
+            "destination_type": "queue",
+            "routing_key": "year.1"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "Query3_1",
+            "destination_type": "queue",
+            "routing_key": "indie_positive.1"
+        },
+        {
+            "source": "output_language",
+            "vhost": "/",
+            "destination": "Query4_1",
+            "destination_type": "queue",
+            "routing_key": "language.1"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "Query5_1",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_query_5.1"
+        }
+    ]
+}
