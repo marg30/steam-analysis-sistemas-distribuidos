@@ -22,18 +22,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-  client:
-    container_name: client1
-    image: client:latest
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/client/config.ini:/config.ini
-    - ./middle_data:/data
-    depends_on:
-      server:
-        condition: service_started
 
   server:
     container_name: server
@@ -41,7 +29,6 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=1
-    - FILTER_AMOUNT=1
     - PLATFORM_AMOUNT=1
     - GENRE_AMOUNT=1
 
@@ -62,8 +49,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=little_games.csv
-    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_FNAME=mini_games.csv
+    - REVIEWS_FNAME=mini_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -71,7 +58,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./data:/data
+    - ./sample_data:/data
     depends_on:
       server:
         condition: service_started
@@ -82,8 +69,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=little_games.csv
-    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_FNAME=mini_games.csv
+    - REVIEWS_FNAME=mini_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -91,7 +78,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./data:/data
+    - ./sample_data:/data
     depends_on:
       server:
         condition: service_started
@@ -106,7 +93,7 @@ services:
       - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
-      - POST_AMOUNT=4
+      - POST_AMOUNT=1
     networks:
     - testing_net
     depends_on:
@@ -115,61 +102,88 @@ services:
     volumes:
     - ./src/joiner/config.ini:/config.ini
 
-  joiner2:
-    container_name: joiner2
-    image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
-    environment:
-      - PYTHONUNBUFFERED=1
-      - ROUTING_KEY=2
-      - OUTPUT_QUEUE=genre_filter
-      - MAX_WORKERS=4
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=4
-    networks:
-    - testing_net
-    depends_on:
-      rabbitmq: 
-        condition: service_healthy
-    volumes:
-    - ./src/joiner/config.ini:/config.ini
-
-  filter1:
-    container_name: filter1
-    image: filter:latest
+  genre_filter1:
+    container_name: genre_filter1
+    image: genre-filter:latest
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/filter/config.ini:/config.ini
+    - ./src/filters/genre_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
     - NODE_ID=1
-    # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT=1
+    - PRE_AMOUNT=1
     - INDIE_SHOOTER_CONSUMERS=1
     - INDIE_CONSUMERS=1
 
-    # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT=1
-    - YEAR_CONSUMERS=1
+  year_filter1:
+    container_name: year_filter1
+    image: year-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/year_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=1
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
 
-    # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT=1
+  sentiment_filter1:
+    container_name: sentiment_filter1
+    image: sentiment-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/sentiment_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=1
+    - PRE_AMOUNT=1
     - INDIE_POSITIVE_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=1
 
-    # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT=1
-    - LANGUAGE_CONSUMERS=1
-
-    # PLATFORM FILTER ENVIRONMENT VARIABLES
-    - PLATFORM_PRE_AMOUNT=1
-    - PLATFORM_CONSUMERS=1
-
+  language_filter1:
+    container_name: language_filter1
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
     depends_on:
       rabbitmq:
         condition: service_healthy
+    environment:
+    - NODE_ID=1
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  platform_filter1:
+    container_name: platform_filter1
+    image: platform-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/platform_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=1
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
 
   query1:
     container_name: query1

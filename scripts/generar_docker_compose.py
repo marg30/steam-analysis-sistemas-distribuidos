@@ -33,7 +33,7 @@ BASE_SERVER = """
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-{env_vars}
+    {env_vars}
     image: server:latest
     networks:
     - testing_net
@@ -89,40 +89,33 @@ BASE_JOINER = """
 BASE_FILTER = """
   {name}:
     container_name: {name}
-    image: filter:latest
+    image: {image_name}:latest
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/filter/config.ini:/config.ini
-    environment:
-    - NODE_ID={id}
-    # GENRE FILTER ENVIRONMENT VARIABLES
-    - GENRE_PRE_AMOUNT={genre_pre_amount}
-    - INDIE_SHOOTER_CONSUMERS={indie_shooter_consumers}
-    - INDIE_CONSUMERS={indie_consumers}
-
-    # YEAR FILTER ENVIRONMENT VARIABLES
-    - YEAR_PRE_AMOUNT={year_pre_amount}
-    - YEAR_CONSUMERS={year_consumers}
-
-    # SENTIMENT FILTER ENVIRONMENT VARIABLES
-    - SENTIMENT_PRE_AMOUNT={sentiment_pre_amount}
-    - INDIE_POSITIVE_CONSUMERS={indie_positive_consumers}
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS={shooter_negative_for_query_5_consumers}
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS={shooter_negative_for_language_consumers}
-
-    # LANGUAGE FILTER ENVIRONMENT VARIABLES
-    - LANGUAGE_PRE_AMOUNT={language_pre_amount}
-    - LANGUAGE_CONSUMERS={language_consumers}
-
-    # PLATFORM FILTER ENVIRONMENT VARIABLES
-    - PLATFORM_PRE_AMOUNT={platform_pre_amount}
-    - PLATFORM_CONSUMERS={platform_consumers}
-
+    - ./src/filters/{filter_name}/config.ini:/config.ini
     depends_on:
       rabbitmq:
         condition: service_healthy
+    environment:
+    - NODE_ID={id}
+    - PRE_AMOUNT={pre_amount}
+"""
+
+BASE_FILTER_CONSUMERS = """
+    - CONSUMERS={consumers}
+"""
+
+GENRE_FILTER_CONSUMERS = """
+    - INDIE_SHOOTER_CONSUMERS={indie_shooter_consumers}
+    - INDIE_CONSUMERS={indie_consumers}
+"""
+
+SENTIMENT_FILTER_CONSUMERS = """
+    - INDIE_POSITIVE_CONSUMERS={indie_positive_consumers}
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS={shooter_negative_for_query_5_consumers}
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS={shooter_negative_for_language_consumers}
 """
 
 BASE_QUERY = """
@@ -150,6 +143,8 @@ def generate_server_service(services: dict):
     is_first_env = True
     for s, config in services.items():
         service_name = s
+        if service_name == 'filter':
+           continue
         amount = int(config["amount"])
         if is_first_env:
           env_vars += f"- {service_name.upper()}_AMOUNT={amount}\n"
@@ -158,7 +153,8 @@ def generate_server_service(services: dict):
           env_vars += f"    - {service_name.upper()}_AMOUNT={amount}\n"
 
     for pre in ["platform", "genre"]:
-      amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"] if x != "amount")
+      amount = int(services["filter"][pre]["amount"])
+      # amount = sum(int(services["filter"][x]["subfilters"][pre]) for x in services["filter"])
       env_vars += f"    - {pre.upper()}_AMOUNT={amount}\n"
     return BASE_SERVER.format(env_vars=env_vars)
 
@@ -175,33 +171,56 @@ def generate_client_service(clients: list):
 
 def generate_joiner_service(services: dict):
     base = ""
-    post_amount = sum(int(services["filter"][x]["subfilters"]["genre"]) for x in services["filter"] if x != "amount")
+    post_amount = int(services["filter"]["genre"]["amount"])
+    # post_amount = sum(int(services["filter"][x]["subfilters"]["genre"]) for x in services["filter"] if x != "amount")
     for i in range(int(services["joiner"]["amount"])):
         base += BASE_JOINER.format(id=i+1, post_amount=post_amount)
     return base
 
 def generate_filter_service(services: dict):
     base = ""
-    filters = {k: v for k, v in services["filter"].items() if k != "amount"}
-    get_total_filters = lambda x: sum(int(filters[f]["subfilters"][x]) for f in filters)
-    for i, filter in enumerate([k for k in filters]):
-        base += BASE_FILTER.format(
-            id=i+1,
-            name=filter,
-            genre_pre_amount=int(services["joiner"]["amount"]),
-            indie_shooter_consumers=get_total_filters("sentiment"),
-            indie_consumers=get_total_filters("year"),
-            year_pre_amount=get_total_filters("genre"),
-            year_consumers=1, # TODO change this when accumulator is configured
-            sentiment_pre_amount=get_total_filters("genre"),
-            indie_positive_consumers=1, # TODO change this when accumulator is configured
-            shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
-            shooter_negative_for_language_consumers=get_total_filters("language"),
-            language_pre_amount=get_total_filters("sentiment"),
-            language_consumers=1, # TODO change this when accumulator is configured,
-            platform_pre_amount=1,
-            platform_consumers=1,
-        )
+    filters = config["services_config"]["filter"]
+    get_total_filters = lambda x: int(filters[x]["amount"])
+    for filter_name, filter_config in filters.items():
+        amount = filter_config["amount"]
+        for i in range(amount):
+          if filter_name == 'genre':
+            pre_amount = int(services["joiner"]["amount"])
+            consumers = GENRE_FILTER_CONSUMERS.format(
+                indie_shooter_consumers=get_total_filters("sentiment"),
+                indie_consumers=get_total_filters("year")
+            )
+          elif filter_name == 'year':
+            pre_amount = get_total_filters("genre")
+            consumers = BASE_FILTER_CONSUMERS.format(
+                consumers=1, # TODO change this when accumulator is configured
+            )
+          elif filter_name == 'sentiment':
+            pre_amount = get_total_filters("genre")
+            consumers = SENTIMENT_FILTER_CONSUMERS.format(
+              indie_positive_consumers=1, # TODO change this when accumulator is configured
+              shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
+              shooter_negative_for_language_consumers=get_total_filters("language"),
+            )
+          elif filter_name == 'language':
+            pre_amount = get_total_filters("sentiment")
+            consumers = BASE_FILTER_CONSUMERS.format(
+                consumers=1, # TODO change this when accumulator is configured
+            )
+          else: 
+            pre_amount=1
+            consumers = BASE_FILTER_CONSUMERS.format(
+                consumers=1, # TODO change this when accumulator is configured
+            )
+          
+          base += BASE_FILTER.format(
+              id=i+1,
+              name=f'{filter_name}_filter{i+1}',
+              filter_name= f'{filter_name}_filter',
+              image_name=f'{filter_name}-filter',
+              pre_amount=pre_amount
+          ).rstrip()
+          base += consumers
     return base
 
 
@@ -228,7 +247,7 @@ def generate_docker_compose(config: dict):
           name=query_name.replace("_", ""),
           image_name=query_name.replace("_", ""),
           folder=query_name,
-          pre=sum(int(services["filter"][x]["subfilters"][pre_dependency]) for x in services["filter"] if x != "amount")
+          pre=int(services["filter"][pre_dependency]["amount"])
       )
     return base
 

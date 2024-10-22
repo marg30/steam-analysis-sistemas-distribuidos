@@ -25,15 +25,20 @@
             "amount": 1
         },
         "filter": {
-            "amount": 1,
-            "filter1": {
-                "subfilters": {
-                    "genre": 1,
-                    "year": 1,
-                    "sentiment": 1,
-                    "language": 1,
-                    "platform": 1
-                }
+            "genre": {
+                "amount": 1
+            },
+            "year": {
+                "amount": 1
+            },
+            "sentiment": {
+                "amount": 1
+            },
+            "language": {
+                "amount": 1
+            },
+            "platform": {
+                "amount": 1
             }
         }
     }

@@ -10,7 +10,11 @@ docker-image:
 	docker build -f ./src/mom/Dockerfile -t "rabbitmq-node:latest" .
 	docker build -f ./src/server/Dockerfile -t "server:latest" .
 	docker build -f ./src/client/Dockerfile -t "client:latest" .
-	docker build -f ./src/filter/Dockerfile -t "filter:latest" .
+	docker build -f ./src/filters/genre_filter/Dockerfile -t "genre-filter:latest" .
+	docker build -f ./src/filters/language_filter/Dockerfile -t "language-filter:latest" .
+	docker build -f ./src/filters/platform_filter/Dockerfile -t "platform-filter:latest" .
+	docker build -f ./src/filters/sentiment_filter/Dockerfile -t "sentiment-filter:latest" .
+	docker build -f ./src/filters/year_filter/Dockerfile -t "year-filter:latest" .
 	docker build -f ./src/joiner/Dockerfile -t "joiner:latest" .
 	docker build -f ./src/query_1/Dockerfile -t "query1:latest" .
 	docker build -f ./src/query_2/Dockerfile -t "query2:latest" .
