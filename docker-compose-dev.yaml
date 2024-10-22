@@ -49,8 +49,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=mini_games.csv
-    - REVIEWS_FNAME=mini_dataset.csv
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -58,7 +58,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./sample_data:/data
+    - ./data:/data
     depends_on:
       server:
         condition: service_started
@@ -69,8 +69,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=mini_games.csv
-    - REVIEWS_FNAME=mini_dataset.csv
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -78,7 +78,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./sample_data:/data
+    - ./data:/data
     depends_on:
       server:
         condition: service_started
