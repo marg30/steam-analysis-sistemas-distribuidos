@@ -2,13 +2,14 @@ from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherUniformExchange
 from common.filter import Filter
 
+
 class GenreFilter(Filter):
     filter_name = "GenreFilter"
 
     def end_handling_key(self, data):
         return (
-            str(data["petition_id"])+"_year"
-            if data.get("type") == 'genre_games' or 'check_year' in data
+            str(data["petition_id"]) + "_year"
+            if data.get("type") == "genre_games" or "check_year" in data
             else data["petition_id"]
         )
 
@@ -20,30 +21,48 @@ class GenreFilter(Filter):
         )
         self.output = PublisherUniformExchange(
             "output_genre",
-            {"indie_shooter": config.indie_shooter_consumers, "indie": config.indie_consumers}
+            {
+                "indie_shooter": config.indie_shooter_consumers,
+                "indie": config.indie_consumers,
+            },
         )
 
     def _to_forward_keys(self, data):
-        if data.get("type") == 'genre_games' or 'check_year' in data:
-            return list(filter(lambda k: "shooter" not in  k, self.output._routing_keys()))
-        return list(filter(lambda k: "shooter" in  k, self.output._routing_keys()))
+        if data.get("type") == "genre_games" or "check_year" in data:
+            return list(
+                filter(
+                    lambda k: "shooter" not in k, self.output._routing_keys()
+                )
+            )
+        return list(
+            filter(lambda k: "shooter" in k, self.output._routing_keys())
+        )
 
     def _process_data(self, data):
-        if data["type"] == "genre_games" or 'check_year' in data:
+        if data["type"] == "genre_games" or "check_year" in data:
             self._send_indie_game_message(data)
         else:
             self._send_indie_shooter_message(data)
 
     def _send_indie_game_message(self, data):
         """Send a message if the game genre is indie."""
-        data["games"] = list(filter(lambda x: "Indie" in x["genres"], data["games"]))
+        data["games"] = list(
+            filter(lambda x: "Indie" in x["genres"], data["games"])
+        )
         if len(data["games"]):
             data["type"] = "indie_games"
-            self._output_message(data, 'indie')
+            self._output_message(data, "indie")
 
     def _send_indie_shooter_message(self, data):
         """Send a message for indie or shooter genres."""
-        data["reviews"] = list(filter(lambda x: any(genre in x["genres"] for genre in ["Indie", "Action"]), data["reviews"]))
+        data["reviews"] = list(
+            filter(
+                lambda x: any(
+                    genre in x["genres"] for genre in ["Indie", "Action"]
+                ),
+                data["reviews"],
+            )
+        )
         if len(data["reviews"]):
             data["type"] = "inde_shooter_games"
-            self._output_message(data, 'indie_shooter')
+            self._output_message(data, "indie_shooter")

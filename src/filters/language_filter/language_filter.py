@@ -18,9 +18,14 @@ class LanguageFilter(Filter):
         )
 
     def _process_data(self, data):
-        data["reviews"] = list(filter(lambda x: self._is_english_lang(x["review_text"]), data["reviews"]))
+        data["reviews"] = list(
+            filter(
+                lambda x: self._is_english_lang(x["review_text"]),
+                data["reviews"],
+            )
+        )
         if len(data["reviews"]):
-            self._output_message(data, 'language')
+            self._output_message(data, "language")
 
     def _is_english_lang(self, text):
         language, _ = langid.classify(text)

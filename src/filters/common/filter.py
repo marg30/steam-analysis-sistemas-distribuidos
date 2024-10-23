@@ -1,4 +1,3 @@
-import logging
 import signal
 from collections import defaultdict
 import json
@@ -8,7 +7,6 @@ from multiprocessing import Process
 
 
 class Filter(Process):
-
     def __init__(
         self,
         config,
@@ -26,15 +24,19 @@ class Filter(Process):
         self._processed = defaultdict(int)
         self._previous_processes_amount = pre_amount
         self._to_process = defaultdict(lambda: math.inf)
-        self._to_forward = defaultdict(int)
+        self._to_forward = defaultdict(dict)
         self._ends_received = defaultdict(int)
         self._ends_sent = set()
 
     def _init_communication(self, config):
-        raise NotImplementedError("This method should be implemented by subclasses")
+        raise NotImplementedError(
+            "This method should be implemented by subclasses"
+        )
 
     def _process_data(self, serialized_data):
-        raise NotImplementedError("This method should be implemented by subclasses")
+        raise NotImplementedError(
+            "This method should be implemented by subclasses"
+        )
 
     def end_handling_key(self, data):
         return data["petition_id"]
@@ -51,19 +53,30 @@ class Filter(Process):
             self._to_process[end_handling_key] = 0
         self._to_process[end_handling_key] += data["processed_records"]
 
-        previous_processes = 1 if "check_year" in data else self._previous_processes_amount
-        self._log(f"END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}")
+        previous_processes = (
+            1 if "check_year" in data else self._previous_processes_amount
+        )
+        self._log(
+            f"END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}"
+        )
         if (
             end_handling_key not in self._ends_sent
             and self._ends_received[end_handling_key] == previous_processes
-            and self._to_process[end_handling_key] == self._processed[end_handling_key]
+            and self._to_process[end_handling_key]
+            == self._processed[end_handling_key]
         ):
-            # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps({
-                "petition_id": data["petition_id"],
-                "processed_records": self._to_forward[key],
-                "type": "END"
-            }) for key in self._to_forward_keys(data)}
+            msgs = {
+                key: json.dumps(
+                    {
+                        "petition_id": data["petition_id"],
+                        "processed_records": self._to_forward[
+                            data["petition_id"]
+                        ].get(key, 0),
+                        "type": "END",
+                    }
+                )
+                for key in self._to_forward_keys(data)
+            }
             self._log(f"Sent ENDs to: {msgs.keys()}")
             self.output.send_messages(msgs)
             self._ends_sent.add(end_handling_key)
@@ -86,13 +99,15 @@ class Filter(Process):
         Main process loop for receiving and processing messages.
         """
 
-        self._log(f"Starting filter...")
+        self._log("Starting filter...")
         while self._run:
             with self.input_source.next() as encoded_msg:
                 if encoded_msg:
-                    self._log(f"Received message: {encoded_msg}", level=logging.DEBUG)
+                    self._log(
+                        f"Received message: {encoded_msg}", level=logging.DEBUG
+                    )
                     data = json.loads(encoded_msg)
-                    if data.get('type') == 'END':
+                    if data.get("type") == "END":
                         self._log("Received end message")
                         self._handle_end_message(data)
                     else:
@@ -112,4 +127,6 @@ class Filter(Process):
         except Exception as e:
             self._log(f"Error sending message: {e}")
             raise e
-        self._to_forward[key] += 1
+        petition_id = data["petition_id"]
+        processed = self._to_forward[petition_id].get(key, 0) + 1
+        self._to_forward[petition_id][key] = processed

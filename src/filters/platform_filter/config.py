@@ -1,8 +1,10 @@
 from common.config import BaseConfig
-LOGGING_LEVEL_KEY="LOGGING_LEVEL"
-NODE_ID="NODE_ID"
-PRE_AMOUNT="PRE_AMOUNT"
-CONSUMERS="CONSUMERS"
+
+LOGGING_LEVEL_KEY = "LOGGING_LEVEL"
+NODE_ID = "NODE_ID"
+PRE_AMOUNT = "PRE_AMOUNT"
+CONSUMERS = "CONSUMERS"
+
 
 class PlatformConfig(BaseConfig):
     """Class to read the filter configuration dynamically"""

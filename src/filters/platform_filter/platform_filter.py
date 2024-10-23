@@ -25,5 +25,4 @@ class PlatformFilter(Filter):
             for key, value in platforms.items():
                 result[key] += 1 if value == "True" else 0
         result["petition_id"] = data["petition_id"]
-        self._output_message(result, 'language')
-
+        self._output_message(result, "language")
