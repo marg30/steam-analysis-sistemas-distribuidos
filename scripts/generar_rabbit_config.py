@@ -11,7 +11,7 @@ def create_binding(exchange, queue, routing_key):
     return {"source":exchange,"vhost":"/","destination":queue,"destination_type":"queue","routing_key":routing_key}
 
 def count_filter_amount(system_config, filter_name):
-    return sum([system_config["services_config"]["filter"][f]["subfilters"][filter_name] for f in system_config["services_config"]["filter"] if f != "amount"])
+    return system_config["services_config"]["filter"][filter_name]["amount"]
 
 def generate_rabbit_config(base_config, system_config):
     exchanges = []
