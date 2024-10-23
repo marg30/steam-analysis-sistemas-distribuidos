@@ -31,7 +31,7 @@ class SentimentFilter(Filter):
         )
         if len(positive_indie_data["reviews"]):
             self._log("Positive indie review found, sending message.")
-            self._output_message(data, "indie_positive")
+            self._output_message(positive_indie_data, "indie_positive")
 
         negative_shooter_data = data.copy()
         negative_shooter_data["reviews"] = list(
@@ -42,8 +42,8 @@ class SentimentFilter(Filter):
         )
         if len(negative_shooter_data["reviews"]):
             self._log("Negative shooter review found, sending messages.")
-            self._output_message(data, "shooter_negative_for_query_5")
-            self._output_message(data, "shooter_negative_for_language")
+            self._output_message(negative_shooter_data, "shooter_negative_for_query_5")
+            self._output_message(negative_shooter_data, "shooter_negative_for_language")
 
     def _is_positive(self, data):
         return data["score"] > 0
