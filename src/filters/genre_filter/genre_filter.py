@@ -55,14 +55,23 @@ class GenreFilter(Filter):
 
     def _send_indie_shooter_message(self, data):
         """Send a message for indie or shooter genres."""
+        indie_data = data.copy()
+        indie_data["reviews"] = list(
+            filter(
+                lambda x: "Indie" in x["genres"],
+                indie_data["reviews"],
+            )
+        )
+        if len(indie_data["reviews"]):
+            indie_data["type"] = "indie_games"
+            self._output_message(indie_data, "indie_shooter")
+
         data["reviews"] = list(
             filter(
-                lambda x: any(
-                    genre in x["genres"] for genre in ["Indie", "Action"]
-                ),
+                lambda x: "Action" in x["genres"],
                 data["reviews"],
             )
         )
         if len(data["reviews"]):
-            data["type"] = "inde_shooter_games"
+            data["type"] = "action_games"
             self._output_message(data, "indie_shooter")
