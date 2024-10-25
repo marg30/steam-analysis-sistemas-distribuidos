@@ -114,7 +114,6 @@
             "name": "joiner_exchange",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -123,7 +122,6 @@
             "name": "genre_filter",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -132,7 +130,6 @@
             "name": "output_genre",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -141,7 +138,6 @@
             "name": "platform_filter",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -150,7 +146,6 @@
             "name": "output_sentiment",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -159,7 +154,6 @@
             "name": "output_platform",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -168,7 +162,6 @@
             "name": "output_year",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}
@@ -177,7 +170,6 @@
             "name": "output_language",
             "vhost": "/",
             "type": "topic",
-            "durable": true,
             "auto_delete": false,
             "internal": false,
             "arguments": {}

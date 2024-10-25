@@ -74,7 +74,7 @@ class Top10PlaytimeAccumulator:
         for game in data["games"]:
             app_id = game["app_id"]
             app_name = game["name"]
-            average_playtime = game["average_playtime"]
+            metric = game["metric"]
             self._storage.save_game_playtime(petition_id, app_id, app_name, average_playtime)
         self.__handle_finish(petition_id)
 

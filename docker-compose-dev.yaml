@@ -49,8 +49,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=little_games.csv
-    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_FNAME=games.csv
+    - REVIEWS_FNAME=dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -58,27 +58,7 @@ services:
     - testing_net
     volumes:
     - ./src/client/config.ini:/config.ini
-    - ./data:/data
-    depends_on:
-      server:
-        condition: service_started
-
-  client2:
-    container_name: client2
-    image: client:latest
-    entrypoint: python3 /main.py
-    environment:
-    - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=little_games.csv
-    - REVIEWS_FNAME=little_dataset.csv
-    - GAMES_BATCH_SIZE=30000
-    - REVIEWS_BATCH_SIZE=30000
-
-    networks:
-    - testing_net
-    volumes:
-    - ./src/client/config.ini:/config.ini
-    - ./data:/data
+    - ./little_data:/data
     depends_on:
       server:
         condition: service_started
@@ -138,7 +118,7 @@ services:
   sentiment_filter1:
     container_name: sentiment_filter1
     image: sentiment-filter:latest
-    entrypoint: python3 /main.py
+    entrypoin_handle_end_messaget: python3 /main.py
     networks:
     - testing_net
     volumes:
@@ -202,36 +182,56 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query2:
-    container_name: query2
-    image: query2:latest
+  query2accumulator:
+    container_name: query2accumulator
+    image: queryaccumulator:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
       - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=top_reviews
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/query_2/config.ini:/config.ini
-
+    - ./src/accumulators/config.ini:/config.ini
     depends_on:
       rabbitmq:
         condition: service_healthy
 
-  query3:
-    container_name: query3
-    image: query3:latest
+  query3accumulator:
+    container_name: query3accumulator
+    image: queryaccumulator:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
       - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=top_indie_positive
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/query_3/config.ini:/config.ini
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
 
+  query5accumulator:
+    container_name: query5accumulator
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=percentile_reviews
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -253,19 +253,3 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query5:
-    container_name: query5
-    image: query5:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=1
-      - PRE_AMOUNT=1
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/query_5/config.ini:/config.ini
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
