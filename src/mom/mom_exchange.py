@@ -18,7 +18,7 @@ class MOMExchange:
         self.exchange_name = exchange_name
         self.connection = pika.BlockingConnection(pika.ConnectionParameters(host=host, heartbeat=3600))
         self.channel = self.connection.channel()
-        self.channel.exchange_declare(exchange=self.exchange_name, exchange_type=exchange_type)
+        self.channel.exchange_declare(exchange=self.exchange_name, exchange_type=exchange_type, durable=True)
 
     def close(self):
         """
@@ -42,7 +42,7 @@ class SuscriberExchange(MOMExchange):
         super().__init__(exchange_name, exchange_type, host)
         self.method_frame = None
         self.current_message = None
-        result = self.channel.queue_declare(queue=queue_name, durable=True, exclusive=True)
+        result = self.channel.queue_declare(queue=queue_name, durable=True, exclusive=False)
         self.queue_name = result.method.queue
         if routing_keys:
             for key in routing_keys:
