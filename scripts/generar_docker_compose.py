@@ -124,7 +124,7 @@ BASE_QUERY = """
     image: {image_name}:latest
     environment:
       - PYTHONUNBUFFERED=1
-      - NODE_ID=1
+      - NODE_ID={id}
       - PRE_AMOUNT={pre}
     entrypoint: python3 /main.py
     networks:
@@ -212,24 +212,24 @@ def generate_filter_service(services: dict):
           elif filter_name == 'year':
             pre_amount = get_total_filters("genre")
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["accumulator"]["query2"]["amount"],
             )
           elif filter_name == 'sentiment':
             pre_amount = get_total_filters("genre")
             consumers = SENTIMENT_FILTER_CONSUMERS.format(
-              indie_positive_consumers=1, # TODO change this when accumulator is configured
-              shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
+              indie_positive_consumers=services["accumulator"]["query3"]["amount"],
+              shooter_negative_for_query_5_consumers=services["accumulator"]["query5"]["amount"],
               shooter_negative_for_language_consumers=get_total_filters("language"),
             )
           elif filter_name == 'language':
             pre_amount = get_total_filters("sentiment")
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["query4"]["amount"],
             )
           else: 
             pre_amount=1
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["query1"]["amount"],
             )
           
           base += BASE_FILTER.format(
@@ -291,12 +291,14 @@ def generate_docker_compose(config: dict):
         ("query_4", "language"),
         ("query_5", "sentiment"),
     ]:
-      base += BASE_QUERY.format(
-          name=query_name.replace("_", ""),
-          image_name=query_name.replace("_", ""),
-          folder=query_name,
-          pre=int(services["filter"][pre_dependency]["amount"])
-      )
+      for i in range(int(services[query_name.replace("_", "")]["amount"])):
+          base += BASE_QUERY.format(
+              id=i+1,
+              name=f"{query_name.replace('_', '')}_{i+1}",
+              image_name=query_name.replace('_', ''),
+              folder=query_name,
+              pre=int(services["filter"][pre_dependency]["amount"])
+          )
     return base
 
 if __name__ == "__main__":
