@@ -2,6 +2,7 @@ from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherExchange
 from common.filter import Filter
 import json
+import math
 
 
 class YearFilter(Filter):
@@ -17,7 +18,7 @@ class YearFilter(Filter):
             exchange_name="output_year",
         )
         self.consumers = {
-            "year": config.year_consumers,
+            "year": config.consumers,
         }
 
     def _handle_end_message(self, data):

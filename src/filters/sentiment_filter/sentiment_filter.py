@@ -1,7 +1,7 @@
 from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherUniformExchange, PublisherExchange
 from common.filter import Filter
-
+import math
 
 class SentimentFilter(Filter):
     filter_name = "SentimentFilter"

@@ -17,7 +17,7 @@ class Game(Storageable):
         return json.dumps(self.dict()).encode()
 
     @staticmethod
-    def from_bytes(data: bytes) -> "GamePlaytime":
+    def from_bytes(data: bytes) -> "Game":
         """Create a GamePlaytime object from bytes."""
         if not data:
             return Game()
@@ -28,9 +28,9 @@ class GameStorageKeys(StorageKeys):
     """Class to represent the keys for GamePlaytime storage."""
 
     @classmethod
-    def from_raw_data(cls, data: dict):
+    def from_raw_data(cls, petition_id: int, data: dict):
         """Create a GameStorageKeys object using raw json data."""
-        return cls(["game", str(data["petition_id"]), str(data["app_id"])])
+        return cls(["game", str(petition_id), str(data["app_id"])])
 
     @classmethod
     def from_petition_id(cls, petition_id: int):
@@ -50,7 +50,12 @@ class GameStorage(Storage):
     
     def get_games(self, petition_id: int) -> list:
         """Retrieve the GamePlaytime objects for a specific petition_id."""
-        return self.get_all_in_key(GameStorageKeys.from_playtime(petition_id))
+        return self.get_all_in_key(GameStorageKeys.from_petition_id(petition_id))
+
+    def save_game_data(self, petition_id: int, data: dict):
+        """Save the game playtime metric."""
+        game = Game(**data)
+        self.save(GameStorageKeys.from_raw_data(petition_id, data), game)
 
     def get_highest_playtime_games(self, petition_id, top_n: int) -> list:
         """Retrieve the top N games with the highest playtime."""
