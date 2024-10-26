@@ -14,7 +14,7 @@ class PercentileReviewsAccumulator(BaseAccumulator):
         )
         self.output_queue = PublisherExchange(
             "query_5_input",
-            sharding_fn=lambda x: str(int(json.loads(x)["petition_id"]) % post_amount),
+            sharding_fn=lambda x: str((int(json.loads(x)["petition_id"]) % post_amount) + 1),
         )
 
     def _get_value_to_add(self, data):
