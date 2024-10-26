@@ -59,3 +59,7 @@ class GameStorage(Storage):
             game = Game(app_id=data["app_id"], app_name=data["app_name"], metric=0)
         game.metric += value_to_add
         self.save(GameStorageKeys.from_raw_data(data), game)
+
+    def empty_key(self, petition_id: int):
+        """Empty the storage for a specific petition_id."""
+        self.delete(GameStorageKeys.from_petition_id(petition_id))
