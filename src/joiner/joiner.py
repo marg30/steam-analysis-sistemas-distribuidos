@@ -16,6 +16,7 @@ class Joiner(Process):
     """Class that represents the process that joins games and reviews"""
     def __init__(
         self,
+        node_id: int,
         routing_key: str,
         output_name: str,
         data_dir: str,
@@ -28,6 +29,7 @@ class Joiner(Process):
         self._input_queue = SuscriberExchange(
             "joiner_exchange", # TODO: pls stop hardcoding this
             routing_keys=["games", routing_key],
+            queue_name=f"joiner_{node_id}",
         )
         self._output_queue = PublisherUniformExchange(
             output_name,

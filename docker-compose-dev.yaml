@@ -32,7 +32,7 @@ services:
     - QUERY1_AMOUNT=1
     - QUERY2_AMOUNT=1
     - QUERY3_AMOUNT=1
-    - QUERY4_AMOUNT=3
+    - QUERY4_AMOUNT=1
     - QUERY5_AMOUNT=1
     - PLATFORM_AMOUNT=1
     - GENRE_AMOUNT=1
@@ -54,8 +54,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=little_games.csv
-    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_FNAME=middle_games.csv
+    - REVIEWS_FNAME=middle_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -79,6 +79,7 @@ services:
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT=1
+      - NODE_ID=1
     networks:
     - testing_net
     depends_on:
@@ -118,7 +119,7 @@ services:
     environment:
     - NODE_ID=1
     - PRE_AMOUNT=1
-    - CONSUMERS=2
+    - CONSUMERS=1
 
   sentiment_filter1:
     container_name: sentiment_filter1
@@ -134,8 +135,8 @@ services:
     environment:
     - NODE_ID=1
     - PRE_AMOUNT=1
-    - INDIE_POSITIVE_CONSUMERS=2
-    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=3
+    - INDIE_POSITIVE_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=1
 
   language_filter1:
@@ -152,7 +153,7 @@ services:
     environment:
     - NODE_ID=1
     - PRE_AMOUNT=1
-    - CONSUMERS=3
+    - CONSUMERS=1
 
   platform_filter1:
     container_name: platform_filter1
@@ -188,24 +189,6 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  accumulator_query2_2:
-    container_name: accumulator_query2_2
-    image: queryaccumulator:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=2
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=top_reviews
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/accumulators/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
   accumulator_query3_1:
     container_name: accumulator_query3_1
     image: queryaccumulator:latest
@@ -224,66 +207,12 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  accumulator_query3_2:
-    container_name: accumulator_query3_2
-    image: queryaccumulator:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=2
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=top_indie_positive
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/accumulators/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
   accumulator_query5_1:
     container_name: accumulator_query5_1
     image: queryaccumulator:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=percentile_reviews
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/accumulators/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  accumulator_query5_2:
-    container_name: accumulator_query5_2
-    image: queryaccumulator:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=2
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=percentile_reviews
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/accumulators/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  accumulator_query5_3:
-    container_name: accumulator_query5_3
-    image: queryaccumulator:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=3
       - PRE_AMOUNT=1
       - POST_AMOUNT=1
       - ACCUMULATOR_TYPE=percentile_reviews
@@ -319,7 +248,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=2
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -336,7 +265,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=2
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net
@@ -364,47 +293,13 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query4_2:
-    container_name: query4_2
-    image: query4:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=2
-      - PRE_AMOUNT=1
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/query_4/config.ini:/config.ini
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  query4_3:
-    container_name: query4_3
-    image: query4:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=3
-      - PRE_AMOUNT=1
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/query_4/config.ini:/config.ini
-
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
   query5_1:
     container_name: query5_1
     image: query5:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=3
+      - PRE_AMOUNT=1
     entrypoint: python3 /main.py
     networks:
     - testing_net

@@ -7,8 +7,8 @@
     "clients_config": [
         {
             "data_dir_path":"data",
-            "games_fname":"little_games.csv",
-            "reviews_fname":"little_dataset.csv",
+            "games_fname":"middle_games.csv",
+            "reviews_fname":"middle_dataset.csv",
             "games_batch_size":30000,
             "reviews_batch_size":30000
         }
@@ -36,13 +36,13 @@
         },
         "accumulator": {
             "query2": {
-                "amount": 2
+                "amount": 1
             },
             "query3": {
-                "amount": 2
+                "amount": 1
             },
             "query5": {
-                "amount": 3
+                "amount": 1
             }
         },
         "query1": {
@@ -55,7 +55,7 @@
             "amount": 1
         },
         "query4": {
-            "amount": 3
+            "amount": 1
         },
         "query5": {
             "amount": 1

@@ -77,6 +77,7 @@ BASE_JOINER = """
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT={post_amount}
+      - NODE_ID={id}
     networks:
     - testing_net
     depends_on:
