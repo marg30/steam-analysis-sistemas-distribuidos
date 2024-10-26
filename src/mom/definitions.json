@@ -81,6 +81,13 @@
             "arguments": {}
         },
         {
+            "name": "Query2Accumulator_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "Query3Accumulator_1",
             "vhost": "/",
             "durable": true,
@@ -88,7 +95,28 @@
             "arguments": {}
         },
         {
+            "name": "Query3Accumulator_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "Query5Accumulator_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query5Accumulator_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query5Accumulator_3",
             "vhost": "/",
             "durable": true,
             "auto_delete": false,
@@ -117,6 +145,20 @@
         },
         {
             "name": "Query4_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query4_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query4_3",
             "vhost": "/",
             "durable": true,
             "auto_delete": false,
@@ -298,6 +340,13 @@
             "routing_key": "year.1"
         },
         {
+            "source": "output_year",
+            "vhost": "/",
+            "destination": "Query2Accumulator_2",
+            "destination_type": "queue",
+            "routing_key": "year.2"
+        },
+        {
             "source": "output_sentiment_non_uniform",
             "vhost": "/",
             "destination": "Query3Accumulator_1",
@@ -307,9 +356,30 @@
         {
             "source": "output_sentiment_non_uniform",
             "vhost": "/",
+            "destination": "Query3Accumulator_2",
+            "destination_type": "queue",
+            "routing_key": "indie_positive.2"
+        },
+        {
+            "source": "output_sentiment_non_uniform",
+            "vhost": "/",
             "destination": "Query5Accumulator_1",
             "destination_type": "queue",
             "routing_key": "shooter_negative_for_query_5.1"
+        },
+        {
+            "source": "output_sentiment_non_uniform",
+            "vhost": "/",
+            "destination": "Query5Accumulator_2",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_query_5.2"
+        },
+        {
+            "source": "output_sentiment_non_uniform",
+            "vhost": "/",
+            "destination": "Query5Accumulator_3",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_query_5.3"
         },
         {
             "source": "output_platform",
@@ -338,6 +408,20 @@
             "destination": "Query4_1",
             "destination_type": "queue",
             "routing_key": "language.1"
+        },
+        {
+            "source": "output_language",
+            "vhost": "/",
+            "destination": "Query4_2",
+            "destination_type": "queue",
+            "routing_key": "language.2"
+        },
+        {
+            "source": "output_language",
+            "vhost": "/",
+            "destination": "Query4_3",
+            "destination_type": "queue",
+            "routing_key": "language.3"
         },
         {
             "source": "query_5_input",

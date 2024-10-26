@@ -36,13 +36,13 @@
         },
         "accumulator": {
             "query2": {
-                "amount": 1
+                "amount": 2
             },
             "query3": {
-                "amount": 1
+                "amount": 2
             },
             "query5": {
-                "amount": 1
+                "amount": 3
             }
         },
         "query1": {

@@ -285,11 +285,11 @@ def generate_docker_compose(config: dict):
            continue
         base += SERVICE_MAP[s](services)
     for query_name, pre_dependency in [
-        ("query_1", "platform"),
-        ("query_2", "year"),
-        ("query_3", "sentiment"),
-        ("query_4", "language"),
-        ("query_5", "sentiment"),
+        ("query_1", int(services["filter"]["platform"]["amount"])),
+        ("query_2", int(services["accumulator"]["query2"]["amount"])),
+        ("query_3", int(services["accumulator"]["query3"]["amount"])),
+        ("query_4", int(services["filter"]["language"]["amount"])),
+        ("query_5", int(services["accumulator"]["query5"]["amount"])),
     ]:
       for i in range(int(services[query_name.replace("_", "")]["amount"])):
           base += BASE_QUERY.format(
@@ -297,7 +297,7 @@ def generate_docker_compose(config: dict):
               name=f"{query_name.replace('_', '')}_{i+1}",
               image_name=query_name.replace('_', ''),
               folder=query_name,
-              pre=int(services["filter"][pre_dependency]["amount"])
+              pre=pre_dependency
           )
     return base
 
