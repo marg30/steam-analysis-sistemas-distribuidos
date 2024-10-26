@@ -1,17 +1,10 @@
 {
     "general_config": {
         "system_name": "My System",
-        "data_dir": "middle_data",
+        "data_dir": "data",
         "logging_level": "INFO"
     },
     "clients_config": [
-        {
-            "data_dir_path":"data",
-            "games_fname":"little_games.csv",
-            "reviews_fname":"little_dataset.csv",
-            "games_batch_size":30000,
-            "reviews_batch_size":30000
-        },
         {
             "data_dir_path":"data",
             "games_fname":"little_games.csv",
@@ -40,6 +33,32 @@
             "platform": {
                 "amount": 1
             }
+        },
+        "accumulator": {
+            "query2": {
+                "amount": 2
+            },
+            "query3": {
+                "amount": 2
+            },
+            "query5": {
+                "amount": 3
+            }
+        },
+        "query1": {
+            "amount": 1
+        },
+        "query2": {
+            "amount": 1
+        },
+        "query3": {
+            "amount": 1
+        },
+        "query4": {
+            "amount": 3
+        },
+        "query5": {
+            "amount": 1
         }
     }
 }

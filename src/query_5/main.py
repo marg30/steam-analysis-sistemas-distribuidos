@@ -10,8 +10,8 @@ def main():
     config = Query5Config("config.ini")
     logging.basicConfig(level=config.logging_level)
     input_queue = SuscriberExchange(
-        "output_sentiment",
-        routing_keys=[f"shooter_negative_for_query_5.{config.node_id}"],
+        "query_5_input",
+        routing_keys=[f"{config.node_id}"],
         queue_name=f"Query5_{config.node_id}",
     )
 

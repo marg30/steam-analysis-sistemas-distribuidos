@@ -5,25 +5,25 @@ import logging
 from pathlib import Path
 from config import Query2Config
 from mom.mom_exchange import SuscriberExchange, PublisherExchange
-from storage.games_playtime import GamePlaytimeStorage
+from storage.games import GameStorage
 
 TOP_NUMBER = 10
 QUERY_NAME = "Query2 - Top 10 Playtime"
 
-class Top10PlaytimeAccumulator:
+class Top10PlaytimeQuery:
 
     def __init__(self, config: Query2Config):
         self.input_source = SuscriberExchange(
-            "output_year",
-            routing_keys=[f"year.1"],
-            queue_name=f"Query2_1",
+            "query_2_input",
+            routing_keys=[f"{config.node_id}"],
+            queue_name=f"Query2_{config.node_id}",
         )
         self.output_queue = PublisherExchange(
             "results",
             sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
         )
         self._run = True
-        self._storage = GamePlaytimeStorage(Path("/data"))
+        self._storage = GameStorage(Path("/data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._received_ends = defaultdict(int)
         self._expected_ends = config.pre_amount
@@ -56,7 +56,7 @@ class Top10PlaytimeAccumulator:
             "query": QUERY_NAME,
             "petition_id": petition_id,
             "end": True,
-            "results": results,
+            "results": [game.app_name for game in results],
         }
         self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
@@ -71,11 +71,7 @@ class Top10PlaytimeAccumulator:
     def _process_data(self, data):
         logging.info("Processing data: %s", data)
         petition_id = str(data.pop("petition_id"))
-        for game in data["games"]:
-            app_id = game["app_id"]
-            app_name = game["name"]
-            average_playtime = game["average_playtime"]
-            self._storage.save_game_playtime(petition_id, app_id, app_name, average_playtime)
+        self._storage.save_game_data(petition_id, data["data"])
         self.__handle_finish(petition_id)
 
     def __call__(self):

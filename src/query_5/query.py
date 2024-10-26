@@ -69,12 +69,7 @@ class PercentileReviewsAccumulator:
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
-        for data in msg_dict["reviews"]:
-            app_id = data["app_id"]
-            app_name = data["name"]
-
-            # Update the game playtime in storage
-            self._storage.save_game_review(petition_id, app_id, app_name)
+        self._storage.save_game_data(petition_id, msg_dict["data"])
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
         self.__handle_finish(petition_id)
 
