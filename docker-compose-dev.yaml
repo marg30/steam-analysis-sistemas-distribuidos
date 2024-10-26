@@ -54,8 +54,8 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - GAMES_FNAME=middle_games.csv
-    - REVIEWS_FNAME=middle_dataset.csv
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
     - GAMES_BATCH_SIZE=30000
     - REVIEWS_BATCH_SIZE=30000
 
@@ -137,7 +137,7 @@ services:
     - PRE_AMOUNT=1
     - INDIE_POSITIVE_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=1
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
 
   language_filter1:
     container_name: language_filter1
@@ -152,6 +152,54 @@ services:
         condition: service_healthy
     environment:
     - NODE_ID=1
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  language_filter2:
+    container_name: language_filter2
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=2
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  language_filter3:
+    container_name: language_filter3
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=3
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  language_filter4:
+    container_name: language_filter4
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=4
     - PRE_AMOUNT=1
     - CONSUMERS=1
 
@@ -282,7 +330,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=1
+      - PRE_AMOUNT=4
     entrypoint: python3 /main.py
     networks:
     - testing_net

@@ -74,6 +74,27 @@
             "arguments": {}
         },
         {
+            "name": "LanguageFilter_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_3",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_4",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "Query2Accumulator_1",
             "vhost": "/",
             "durable": true,
@@ -289,6 +310,27 @@
             "destination": "LanguageFilter_1",
             "destination_type": "queue",
             "routing_key": "shooter_negative_for_language.1"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_2",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.2"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_3",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.3"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_4",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.4"
         },
         {
             "source": "output_year",

@@ -37,7 +37,7 @@ class BaseAccumulator:
         self.output_queue.close()
         self._run = False
 
-    def __check_finished(self, petition_id):
+    def _check_finished(self, petition_id):
         if self._ends_received[petition_id] < self._pre_amount:
             return False
         expected = self._expected.get(petition_id, None)
@@ -47,8 +47,8 @@ class BaseAccumulator:
         return processed >= expected
 
 
-    def __handle_finish(self, petition_id):
-        finished = self.__check_finished(petition_id)
+    def _handle_finish(self, petition_id):
+        finished = self._check_finished(petition_id)
         if not finished:
             return
         games = self._storage.get_games(petition_id)
@@ -69,17 +69,17 @@ class BaseAccumulator:
         self.output_queue.send_message(msg)
         logging.info("Finished processing petition %s", petition_id)
 
-    def __handle_end(self, petition_id, n):
+    def _handle_end(self, petition_id, n):
         self._expected[petition_id] += n
         self._ends_received[petition_id] += 1
-        self.__handle_finish(petition_id)
+        self._handle_finish(petition_id)
 
-    def __handle(self, msg_dict):
+    def _handle(self, msg_dict):
         """Process a game message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
         if "type" in msg_dict and msg_dict["type"] == "END":
             self._log(f"Received end message: {msg_dict}")
-            self.__handle_end(petition_id, msg_dict["processed_records"])
+            self._handle_end(petition_id, msg_dict["processed_records"])
             return
         key = "reviews" if "reviews" in msg_dict else "games"
         for review_data in msg_dict[key]:
@@ -92,7 +92,7 @@ class BaseAccumulator:
                 {"petition_id": petition_id, "app_id": app_id, "app_name": app_name},
                 value_to_add=value_to_add,
             )
-            self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
 
     def __call__(self):
         """Start processing messages from the input queue."""
@@ -105,7 +105,7 @@ class BaseAccumulator:
                     try:
                         msg_dict = json.loads(msg)
                         self._log(f"Received message: {msg_dict}", logging.DEBUG)
-                        self.__handle(msg_dict)
+                        self._handle(msg_dict)
                     except Exception as e:
                         logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
             except OSError as e:
