@@ -7,8 +7,8 @@
     "clients_config": [
         {
             "data_dir_path":"data",
-            "games_fname":"middle_games.csv",
-            "reviews_fname":"middle_dataset.csv",
+            "games_fname":"little_games.csv",
+            "reviews_fname":"little_dataset.csv",
             "games_batch_size":30000,
             "reviews_batch_size":30000
         }
@@ -28,7 +28,7 @@
                 "amount": 1
             },
             "language": {
-                "amount": 1
+                "amount": 4
             },
             "platform": {
                 "amount": 1
