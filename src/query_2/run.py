@@ -71,7 +71,12 @@ class Top10PlaytimeQuery:
     def _process_data(self, data):
         logging.info("Processing data: %s", data)
         petition_id = str(data.pop("petition_id"))
-        self._storage.save_game_data(petition_id, data["data"])
+        for game in data["data"]:
+            self._storage.save_game_data(petition_id, {
+                "app_id":game["app_id"],
+                "app_name":game["name"],
+                "metric":game["average_playtime"]
+            })
         self.__handle_finish(petition_id)
 
     def __call__(self):
