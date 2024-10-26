@@ -1,8 +1,10 @@
-from collections import defaultdict
 import json
 import logging
 import signal
 import socket
+import time
+
+from collections import defaultdict
 from config import ClientConfig
 from protocol import Protocol
 from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChunkMessage, EndMessage
@@ -78,7 +80,8 @@ class Client:
             except socket.timeout:
                 continue
 
-    def _end_run(self):
+    def _end_run(self, start_time):
+        self._results["execution_time"] = time.time() - start_time
         with open(f"data/client-1.json", "w") as f:
             json.dump(self._results, f)
         logging.info(f"Final Results: {json.dumps(self._results)}")
@@ -90,11 +93,12 @@ class Client:
                 self._sock.connect((self._config.server_ip, self._config.server_port))
                 logging.info(f"Connecting to {self._config.server_ip}:{self._config.server_port}")
                 logging.info("Connected to the server.")
+                start_time = time.time()
                 self._send_games(self._sock)
                 self._send_review(self._sock)
                 self._send_end(self._sock)
                 self._show_results(self._sock)
-                self._end_run()
+                self._end_run(start_time)
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:
