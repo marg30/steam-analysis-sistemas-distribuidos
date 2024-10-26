@@ -33,6 +33,32 @@
             "platform": {
                 "amount": 1
             }
+        },
+        "accumulator": {
+            "query2": {
+                "amount": 1
+            },
+            "query3": {
+                "amount": 1
+            },
+            "query5": {
+                "amount": 1
+            }
+        },
+        "query1": {
+            "amount": 1
+        },
+        "query2": {
+            "amount": 1
+        },
+        "query3": {
+            "amount": 1
+        },
+        "query4": {
+            "amount": 1
+        },
+        "query5": {
+            "amount": 1
         }
     }
 }

@@ -29,6 +29,11 @@ services:
     environment:
     - PYTHONUNBUFFERED=1
     - JOINER_AMOUNT=1
+    - QUERY1_AMOUNT=1
+    - QUERY2_AMOUNT=1
+    - QUERY3_AMOUNT=1
+    - QUERY4_AMOUNT=1
+    - QUERY5_AMOUNT=1
     - PLATFORM_AMOUNT=1
     - GENRE_AMOUNT=1
 
@@ -118,7 +123,7 @@ services:
   sentiment_filter1:
     container_name: sentiment_filter1
     image: sentiment-filter:latest
-    entrypoin_handle_end_messaget: python3 /main.py
+    entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
@@ -165,6 +170,60 @@ services:
     - PRE_AMOUNT=1
     - CONSUMERS=1
 
+  accumulator_query2_1:
+    container_name: accumulator_query2_1
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=top_reviews
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  accumulator_query3_1:
+    container_name: accumulator_query3_1
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=top_indie_positive
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
+  accumulator_query5_1:
+    container_name: accumulator_query5_1
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - ACCUMULATOR_TYPE=percentile_reviews
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+
   query1:
     container_name: query1
     image: query1:latest
@@ -182,56 +241,36 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  query2accumulator:
-    container_name: query2accumulator
-    image: queryaccumulator:latest
+  query2:
+    container_name: query2
+    image: query2:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
       - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=top_reviews
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/accumulators/config.ini:/config.ini
+    - ./src/query_2/config.ini:/config.ini
+
     depends_on:
       rabbitmq:
         condition: service_healthy
 
-  query3accumulator:
-    container_name: query3accumulator
-    image: queryaccumulator:latest
+  query3:
+    container_name: query3
+    image: query3:latest
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
       - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=top_indie_positive
     entrypoint: python3 /main.py
     networks:
     - testing_net
     volumes:
-    - ./src/accumulators/config.ini:/config.ini
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
+    - ./src/query_3/config.ini:/config.ini
 
-  query5accumulator:
-    container_name: query5accumulator
-    image: queryaccumulator:latest
-    environment:
-      - PYTHONUNBUFFERED=1
-      - NODE_ID=1
-      - PRE_AMOUNT=1
-      - POST_AMOUNT=1
-      - ACCUMULATOR_TYPE=percentile_reviews
-    entrypoint: python3 /main.py
-    networks:
-    - testing_net
-    volumes:
-    - ./src/accumulators/config.ini:/config.ini
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -253,3 +292,19 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  query5:
+    container_name: query5
+    image: query5:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - PRE_AMOUNT=1
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/query_5/config.ini:/config.ini
+
+    depends_on:
+      rabbitmq:
+        condition: service_healthy

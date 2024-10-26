@@ -137,13 +137,32 @@ BASE_QUERY = """
         condition: service_healthy
 """
 
+BASE_ACCUMULATOR = """
+  {name}:
+    container_name: {name}
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID={id}
+      - PRE_AMOUNT={pre}
+      - POST_AMOUNT={post}
+      - ACCUMULATOR_TYPE={type}
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+"""
 
 def generate_server_service(services: dict):
     env_vars = ""
     is_first_env = True
     for s, config in services.items():
         service_name = s
-        if service_name == 'filter':
+        if service_name in ('filter', 'accumulator'):
            continue
         amount = int(config["amount"])
         if is_first_env:
@@ -223,10 +242,37 @@ def generate_filter_service(services: dict):
           base += consumers
     return base
 
+def generate_accumulator_service(services: dict):
+    TYPE_MAP = {
+        "query2": "top_reviews",
+        "query3": "top_indie_positive",
+        "query5": "percentile_reviews",
+    }
+    PRE_MAP = {
+        "query2": "year",
+        "query3": "sentiment",
+        "query5": "sentiment",
+    }
+    base = ""
+    for accumulator_type, config in services["accumulator"].items():
+        amount = int(config["amount"])
+        post = int(services[accumulator_type]["amount"])
+        pre = int(services["filter"][PRE_MAP[accumulator_type]]["amount"])
+        for i in range(amount):
+            name = f"accumulator_{accumulator_type}_{i+1}"
+            base += BASE_ACCUMULATOR.format(
+                name=name,
+                id=i+1,
+                pre=pre,
+                post=post,
+                type=TYPE_MAP[accumulator_type]
+            )
+    return base
 
 SERVICE_MAP = {
     "joiner": generate_joiner_service,
     "filter": generate_filter_service,
+    "accumulator": generate_accumulator_service,
 }
 
 def generate_docker_compose(config: dict):
@@ -235,6 +281,8 @@ def generate_docker_compose(config: dict):
     base += generate_server_service(services)
     base += generate_client_service(config["clients_config"])
     for s, config in services.items():
+        if "query" in s:
+           continue
         base += SERVICE_MAP[s](services)
     for query_name, pre_dependency in [
         ("query_1", "platform"),
