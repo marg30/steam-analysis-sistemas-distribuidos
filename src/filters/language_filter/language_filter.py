@@ -1,4 +1,5 @@
 import langid
+from langid.langid import load_model
 from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherExchange
 from common.filter import Filter
@@ -7,6 +8,9 @@ import math
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
+    def __init__(self, *args):
+        super().__init__(*args)
+        load_model()
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(

@@ -68,6 +68,7 @@ class BaseAccumulator:
         })
         self.output_queue.send_message(msg)
         logging.info("Finished processing petition %s", petition_id)
+        self._storage.empty_key(petition_id)
 
     def _handle_end(self, petition_id, n):
         self._expected[petition_id] += n

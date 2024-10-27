@@ -3,7 +3,7 @@ from collections import defaultdict
 import logging
 import math
 import json
-from multiprocessing import Process, Pipe
+from multiprocessing import Pipe
 
 from src.mom.uniform_exchange import PublisherUniformExchange
 from src.mom.mom_exchange import SuscriberExchange
@@ -12,7 +12,7 @@ from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
 from src.joiner.parser import InputMessageParser
 
 
-class Joiner(Process):
+class Joiner():
     """Class that represents the process that joins games and reviews"""
     def __init__(
         self,
@@ -24,7 +24,6 @@ class Joiner(Process):
         post_amount: int,
         pipe: Pipe, # type: ignore
     ):
-        super().__init__()
         self._run = True
         self._input_queue = SuscriberExchange(
             "joiner_exchange", # TODO: pls stop hardcoding this
@@ -51,22 +50,31 @@ class Joiner(Process):
             "END": self._handle_end
         }
 
-    def terminate(self) -> None:
-        self._run = False
+    def stop(self):
+        self._run = False  # Stop the main loop
+        self._input_queue.stop()
+
+    def cleanup(self):
+        """Cleanup resources and connections."""
         self._input_queue.close()
         self._output_queue.close()
         self.pipe.close()
-        return super().terminate()
 
     def run(self):
         """Main loop of the joiner"""
-        while self._run:
-            with self._input_queue.next() as encoded_msg:
-                if encoded_msg is None:
-                    break
-                data = json.loads(encoded_msg)
-                self._handle(data)
-
+        try:
+            while self._run:
+                with self._input_queue.next() as encoded_msg:
+                    if encoded_msg is None:
+                        break
+                    data = json.loads(encoded_msg)
+                    self._handle(data)
+        except Exception as e:
+            logging.error(f"Error in joiner run loop: {e}")
+        finally:
+            self.cleanup()  # Ensure cleanup on exit
+            logging.debug("Joiner run loop exited.")
+    
     def _handle(self, msg):
         msg_type = msg["type"].upper()
         if msg_type not in self._handlers:
@@ -119,3 +127,4 @@ class Joiner(Process):
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]}")
+            self._storage.clear(petition_id)
