@@ -130,3 +130,26 @@ class Filter:
         petition_id = data["petition_id"]
         processed = self._to_forward[petition_id].get(key, 0) + 1
         self._to_forward[petition_id][key] = processed
+
+    def _sharding_fn(self, data, base_topic):
+        key = str((hash(data)%self.consumers[base_topic])+1)
+        return f"{base_topic}.{key}"
+
+    def _output_for_accumulator(self, data, base_topic, elements_key, output_exchange=None):
+        if output_exchange is None:
+            output_exchange = self.output
+        output = {}
+        for msg in data[elements_key]:
+            key = self._sharding_fn(msg["name"], base_topic)
+            if key not in output:
+                output[key] = {"petition_id": data["petition_id"], elements_key: [], "type": base_topic}
+            output[key][elements_key].append(msg)
+        for key, value in output.items():
+            try:
+                key = output_exchange.send_message(json.dumps(value), routing_key=key)
+            except Exception as e:
+                self._log(f"Error sending message: {e} with key {key}")
+                raise e
+            petition_id = data["petition_id"]
+            processed = self._to_forward[petition_id].get(key, 0) + 1
+            self._to_forward[petition_id][key] = processed

@@ -74,6 +74,48 @@
             "arguments": {}
         },
         {
+            "name": "LanguageFilter_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_3",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_4",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query2Accumulator_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query3Accumulator_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "Query5Accumulator_1",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "Query1_1",
             "vhost": "/",
             "durable": true,
@@ -156,15 +198,6 @@
             "arguments": {}
         },
         {
-            "name": "output_platform",
-            "vhost": "/",
-            "type": "topic",
-            "durable": true,
-            "auto_delete": false,
-            "internal": false,
-            "arguments": {}
-        },
-        {
             "name": "output_year",
             "vhost": "/",
             "type": "topic",
@@ -174,7 +207,52 @@
             "arguments": {}
         },
         {
+            "name": "output_sentiment_non_uniform",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "output_platform",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "query_2_input",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "query_3_input",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
             "name": "output_language",
+            "vhost": "/",
+            "type": "topic",
+            "durable": true,
+            "auto_delete": false,
+            "internal": false,
+            "arguments": {}
+        },
+        {
+            "name": "query_5_input",
             "vhost": "/",
             "type": "topic",
             "durable": true,
@@ -234,6 +312,48 @@
             "routing_key": "shooter_negative_for_language.1"
         },
         {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_2",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.2"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_3",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.3"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_4",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.4"
+        },
+        {
+            "source": "output_year",
+            "vhost": "/",
+            "destination": "Query2Accumulator_1",
+            "destination_type": "queue",
+            "routing_key": "year.1"
+        },
+        {
+            "source": "output_sentiment_non_uniform",
+            "vhost": "/",
+            "destination": "Query3Accumulator_1",
+            "destination_type": "queue",
+            "routing_key": "indie_positive.1"
+        },
+        {
+            "source": "output_sentiment_non_uniform",
+            "vhost": "/",
+            "destination": "Query5Accumulator_1",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_query_5.1"
+        },
+        {
             "source": "output_platform",
             "vhost": "/",
             "destination": "Query1_1",
@@ -241,18 +361,18 @@
             "routing_key": "platform.1"
         },
         {
-            "source": "output_year",
+            "source": "query_2_input",
             "vhost": "/",
             "destination": "Query2_1",
             "destination_type": "queue",
-            "routing_key": "year.1"
+            "routing_key": "1"
         },
         {
-            "source": "output_sentiment",
+            "source": "query_3_input",
             "vhost": "/",
             "destination": "Query3_1",
             "destination_type": "queue",
-            "routing_key": "indie_positive.1"
+            "routing_key": "1"
         },
         {
             "source": "output_language",
@@ -262,11 +382,11 @@
             "routing_key": "language.1"
         },
         {
-            "source": "output_sentiment",
+            "source": "query_5_input",
             "vhost": "/",
             "destination": "Query5_1",
             "destination_type": "queue",
-            "routing_key": "shooter_negative_for_query_5.1"
+            "routing_key": "1"
         }
     ]
 }

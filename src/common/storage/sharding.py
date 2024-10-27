@@ -1,5 +1,6 @@
 """Module to implement sharding of the storage"""
 import logging
+import shutil
 from typing import Optional, List
 from pathlib import Path
 try:
@@ -39,6 +40,13 @@ class ShardManager:
         if not self._shard_exists(shard_path):
             return None
         return self._load(shard_path, keys.keys[-1])
+
+    def delete(self, keys: StorageKeys):
+        """Deletes content from the corresponding shard"""
+        shard_path = self._shard_path(keys.parents)
+        if not self._shard_exists(shard_path):
+            return
+        shutil.rmtree(shard_path)
     
     def load_multiple(self, keys: StorageKeys) -> List[Optional[bytes]]:
         """Loads content from the corresponding shard"""

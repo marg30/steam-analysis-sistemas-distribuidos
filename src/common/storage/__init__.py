@@ -35,3 +35,7 @@ class Storage:
         """Retrieves all Storageable objects in key"""
         data = self.shard_manager.load_multiple(keys)
         return [self.load_fn(item) for item in data if item]
+
+    def delete(self, keys: StorageKeys):
+        """Deletes a key"""
+        self.shard_manager.delete(keys)
