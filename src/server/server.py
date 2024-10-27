@@ -17,7 +17,7 @@ from mom.uniform_exchange import PublisherUniformExchange
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
-from model.raw import genre_game, joiner_game, joiner_review, platform_game
+from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
 import random
 
 csv.field_size_limit(sys.maxsize)
@@ -103,7 +103,7 @@ class Server:
 
     def __handle_games_batch(self, games_batch):
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
-        filtered_games = list(filter(lambda x: len(x) and len(x[36]), parsed_games))
+        filtered_games = list(filter(valid_game, parsed_games))
         msg = {
             "petition_id": self._petition_id,
             "type": "games",
@@ -146,7 +146,7 @@ class Server:
     def __handle_reviews_batch(self, reviews_batch):
         self.__notify_games_end()
         parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
-        filtered_reviews = filter(lambda x: len(x), parsed_reviews)
+        filtered_reviews = filter(valid_review, parsed_reviews)
         msg = {
             "petition_id": self._petition_id,
             "type": "reviews",
