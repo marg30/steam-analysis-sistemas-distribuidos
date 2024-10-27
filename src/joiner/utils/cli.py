@@ -13,7 +13,7 @@ class JoinerArgumentParser(ArgumentParser):
             '--data-dir',
             help='Directory where the data is stored',
             type=Path,
-            default=Path('data')
+            default=Path('/data')
         )
         self.add_argument(
             '-i',
