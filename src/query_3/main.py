@@ -10,8 +10,8 @@ def main():
     config = Query3Config("config.ini")
     logging.basicConfig(level=config.logging_level)
     input_source = SuscriberExchange(
-        "output_sentiment",
-        routing_keys=[f"indie_positive.{config.node_id}"],
+        "query_3_input",
+        routing_keys=[f"{config.node_id}"],
         queue_name=f"Query3_{config.node_id}",
     )
     output_mom = PublisherExchange(

@@ -13,6 +13,7 @@ def main():
     args = parser.parse_args()
     Node(
         Joiner,
+        config.node_id,
         args.routing_key,
         args.output_queue,
         args.data_dir,

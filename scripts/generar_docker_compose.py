@@ -77,6 +77,7 @@ BASE_JOINER = """
       - MAX_WORKERS=4
       - PRE_AMOUNT=1
       - POST_AMOUNT={post_amount}
+      - NODE_ID={id}
     networks:
     - testing_net
     depends_on:
@@ -124,7 +125,7 @@ BASE_QUERY = """
     image: {image_name}:latest
     environment:
       - PYTHONUNBUFFERED=1
-      - NODE_ID=1
+      - NODE_ID={id}
       - PRE_AMOUNT={pre}
     entrypoint: python3 /main.py
     networks:
@@ -137,13 +138,32 @@ BASE_QUERY = """
         condition: service_healthy
 """
 
+BASE_ACCUMULATOR = """
+  {name}:
+    container_name: {name}
+    image: queryaccumulator:latest
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID={id}
+      - PRE_AMOUNT={pre}
+      - POST_AMOUNT={post}
+      - ACCUMULATOR_TYPE={type}
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/accumulators/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+"""
 
 def generate_server_service(services: dict):
     env_vars = ""
     is_first_env = True
     for s, config in services.items():
         service_name = s
-        if service_name == 'filter':
+        if service_name in ('filter', 'accumulator'):
            continue
         amount = int(config["amount"])
         if is_first_env:
@@ -193,24 +213,24 @@ def generate_filter_service(services: dict):
           elif filter_name == 'year':
             pre_amount = get_total_filters("genre")
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["accumulator"]["query2"]["amount"],
             )
           elif filter_name == 'sentiment':
             pre_amount = get_total_filters("genre")
             consumers = SENTIMENT_FILTER_CONSUMERS.format(
-              indie_positive_consumers=1, # TODO change this when accumulator is configured
-              shooter_negative_for_query_5_consumers=1, # TODO change this when accumulator is configured
+              indie_positive_consumers=services["accumulator"]["query3"]["amount"],
+              shooter_negative_for_query_5_consumers=services["accumulator"]["query5"]["amount"],
               shooter_negative_for_language_consumers=get_total_filters("language"),
             )
           elif filter_name == 'language':
             pre_amount = get_total_filters("sentiment")
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["query4"]["amount"],
             )
           else: 
             pre_amount=1
             consumers = BASE_FILTER_CONSUMERS.format(
-                consumers=1, # TODO change this when accumulator is configured
+                consumers=services["query1"]["amount"],
             )
           
           base += BASE_FILTER.format(
@@ -223,10 +243,37 @@ def generate_filter_service(services: dict):
           base += consumers
     return base
 
+def generate_accumulator_service(services: dict):
+    TYPE_MAP = {
+        "query2": "top_reviews",
+        "query3": "top_indie_positive",
+        "query5": "percentile_reviews",
+    }
+    PRE_MAP = {
+        "query2": "year",
+        "query3": "sentiment",
+        "query5": "sentiment",
+    }
+    base = ""
+    for accumulator_type, config in services["accumulator"].items():
+        amount = int(config["amount"])
+        post = int(services[accumulator_type]["amount"])
+        pre = int(services["filter"][PRE_MAP[accumulator_type]]["amount"])
+        for i in range(amount):
+            name = f"accumulator_{accumulator_type}_{i+1}"
+            base += BASE_ACCUMULATOR.format(
+                name=name,
+                id=i+1,
+                pre=pre,
+                post=post,
+                type=TYPE_MAP[accumulator_type]
+            )
+    return base
 
 SERVICE_MAP = {
     "joiner": generate_joiner_service,
     "filter": generate_filter_service,
+    "accumulator": generate_accumulator_service,
 }
 
 def generate_docker_compose(config: dict):
@@ -235,20 +282,24 @@ def generate_docker_compose(config: dict):
     base += generate_server_service(services)
     base += generate_client_service(config["clients_config"])
     for s, config in services.items():
+        if "query" in s:
+           continue
         base += SERVICE_MAP[s](services)
     for query_name, pre_dependency in [
-        ("query_1", "platform"),
-        ("query_2", "year"),
-        ("query_3", "sentiment"),
-        ("query_4", "language"),
-        ("query_5", "sentiment"),
+        ("query_1", int(services["filter"]["platform"]["amount"])),
+        ("query_2", int(services["accumulator"]["query2"]["amount"])),
+        ("query_3", int(services["accumulator"]["query3"]["amount"])),
+        ("query_4", int(services["filter"]["language"]["amount"])),
+        ("query_5", int(services["accumulator"]["query5"]["amount"])),
     ]:
-      base += BASE_QUERY.format(
-          name=query_name.replace("_", ""),
-          image_name=query_name.replace("_", ""),
-          folder=query_name,
-          pre=int(services["filter"][pre_dependency]["amount"])
-      )
+      for i in range(int(services[query_name.replace("_", "")]["amount"])):
+          base += BASE_QUERY.format(
+              id=i+1,
+              name=f"{query_name.replace('_', '')}_{i+1}",
+              image_name=query_name.replace('_', ''),
+              folder=query_name,
+              pre=pre_dependency
+          )
     return base
 
 if __name__ == "__main__":
