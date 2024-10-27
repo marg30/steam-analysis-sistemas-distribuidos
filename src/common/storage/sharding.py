@@ -43,7 +43,7 @@ class ShardManager:
 
     def delete(self, keys: StorageKeys):
         """Deletes content from the corresponding shard"""
-        shard_path = self._shard_path(keys.parents)
+        shard_path = self._shard_path(keys.keys)
         if not self._shard_exists(shard_path):
             return
         shutil.rmtree(shard_path)
