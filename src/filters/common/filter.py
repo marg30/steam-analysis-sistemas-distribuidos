@@ -4,7 +4,7 @@ import json
 import logging
 import math
 
-class Filter():
+class Filter:
     def __init__(
         self,
         config,
