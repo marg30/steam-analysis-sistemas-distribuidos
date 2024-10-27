@@ -21,6 +21,11 @@ class GameStorageKeys(StorageKeys):
         """Creates a GameStorageKeys object from a GameInfo object"""
         return cls([str(petition_id), str(game["app_id"])])
 
+    @classmethod
+    def from_petition_id(cls, petition_id):
+        """Creates a GameStorageKeys object for a petition_id"""
+        return cls([str(petition_id)])
+
 class GameStorage(Storage):
     """Object to store and retrieve GameInfo objects"""
 
@@ -34,3 +39,6 @@ class GameStorage(Storage):
     def save_game(self, petition_id, game):
         """Saves a GameInfo object"""
         super().save(GameStorageKeys.from_game(petition_id, game), StorageableDict(game))
+
+    def clear(self, petition_id):
+        super().delete(GameStorageKeys.from_petition_id(petition_id))

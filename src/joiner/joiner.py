@@ -127,3 +127,4 @@ class Joiner():
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]}")
+            self._storage.clear(petition_id)

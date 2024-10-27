@@ -79,3 +79,6 @@ class GameStorage(Storage):
                 min_top = min(top_games, key=lambda x: x.metric)
 
         return top_games
+
+    def clear(self, petition_id):
+        super().delete(GameStorageKeys.from_petition_id(petition_id))

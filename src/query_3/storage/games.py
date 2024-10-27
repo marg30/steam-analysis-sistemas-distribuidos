@@ -71,3 +71,6 @@ class GameStorage(Storage):
                 heapq.heappushpop(top_games, (game.metric, game))
         
         return [game for _, game in sorted(top_games, key=lambda x: x[0], reverse=True)]
+
+    def clear(self, petition_id):
+        super().delete(GameStorageKeys.from_petition_id(petition_id))

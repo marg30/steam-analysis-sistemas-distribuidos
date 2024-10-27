@@ -62,3 +62,7 @@ class GameStorage(Storage):
         """Save a Game object in storage."""
         key = GameStorageKeys.from_app_id(petition_id, game.app_id)
         self.save(key, game)
+
+    def clear(self, petition_id: int):
+        """Clear all the games for a specific petition_id."""
+        super().delete(GameStorageKeys.from_petition_id(petition_id))

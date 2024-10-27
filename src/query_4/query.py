@@ -58,7 +58,7 @@ class EnglishNegativeReviewsAccumulator:
         self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
         self._petition_finished.add(petition_id)
-        # TODO: maybe clean up the storage???
+        self._storage.clear(petition_id)
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] += n
