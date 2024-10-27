@@ -12,11 +12,9 @@ class Node:
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
-        self.subprocess.terminate()
-        self.subprocess.join()
+        self.subprocess.stop()
         self.pipe.close()
-        exit(0)
 
     def run(self):
         """Run the subprocess."""
-        self.subprocess.start()
+        self.subprocess.run()
