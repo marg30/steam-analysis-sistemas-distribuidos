@@ -24,7 +24,9 @@ class MOMExchange:
         """
         Closes the connection to RabbitMQ.
         """
-        self.connection.close()
+        logging.debug(f"Closing exchange connection {self.exchange_name}...")
+        if self.connection.is_open:
+            self.connection.close()
 
 
 class SuscriberExchange(MOMExchange):
@@ -110,6 +112,13 @@ class SuscriberExchange(MOMExchange):
         user_callback(body)
         ch.basic_ack(delivery_tag=method.delivery_tag)
 
+    def stop(self):
+        try:
+            self.channel.stop_consuming()
+        except pika.exceptions.ChannelClosed as e:
+            logging.error(f"Channel closed error: {e}")
+        except Exception as e:
+            logging.error(f"Unexpected error during channel stop consuming: {e}")
 
 class PublisherExchange(MOMExchange):
     def __init__(
