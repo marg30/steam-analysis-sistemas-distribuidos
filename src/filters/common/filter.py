@@ -3,10 +3,8 @@ from collections import defaultdict
 import json
 import logging
 import math
-from multiprocessing import Process
 
-
-class Filter(Process):
+class Filter():
     def __init__(
         self,
         config,
@@ -84,6 +82,8 @@ class Filter(Process):
 
     def __handle_sigterm(self, signum, frame):
         self._run = False
+        if self.input_source:
+            self.input_source.stop()
 
     def close(self):
         if self.input_source:
@@ -94,7 +94,7 @@ class Filter(Process):
     def _log(self, message, level=logging.INFO):
         logging.log(level, f"[{self.filter_name}] {message}")
 
-    def run(self):
+    def start(self):
         """
         Main process loop for receiving and processing messages.
         """
