@@ -49,17 +49,14 @@ class Server:
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
             MessageTypes.End.value: self.__handle_end,
+            MessageTypes.NewRequest.value: self.__reset_state,
+            MessageTypes.ThankYou.value: self.__close
         }
         self._petition_id = 0
         self._finished_games = False
         self._send_finished = False
-        self._expected_results = [
-            "Query1 - Platforms",
-            "Query2 - Top 10 Playtime",
-            "Query3 - Top 5 Positive Indie Games",
-            "Query4 - Negative Shooters in English",
-            "Query5 - Negative Shooters 90 Percentile",
-        ]
+        self._client_closed = False
+        self._expected_results = self.__expected_results()
 
         # Incomplete Chunks
         self._game_accumulator = None
@@ -80,6 +77,15 @@ class Server:
         self.genre_exchange = None
         self._genre_filter_amount = config.genre_filter_amount
         self._genre_forward = defaultdict(int)
+
+    def __expected_results(self):
+        return [
+            "Query1 - Platforms",
+            "Query2 - Top 10 Playtime",
+            "Query3 - Top 5 Positive Indie Games",
+            "Query4 - Negative Shooters in English",
+            "Query5 - Negative Shooters 90 Percentile",
+        ]
 
     def run(self):
         """
@@ -226,6 +232,17 @@ class Server:
             logging.error(f"[Error] {e}")
             return
 
+    def __reset_state(self, msg):
+        self._send_finished = False
+        self._finished_games = False
+        self._processed = defaultdict(int)
+        self._platform_forward = defaultdict(int)
+        self._genre_forward = defaultdict(int)
+        self._expected_results = self.__expected_results()
+
+    def __close(self, msg):
+        self._client_closed = True
+
     def __handle_client_connection(self, client_sock: socket.socket):
         """
         Read message from a specific client socket and closes the socket
@@ -259,6 +276,20 @@ class Server:
                 except socket.timeout:
                     continue
             while not self._shutdown_flag.value and self._expected_results:
+                self.__poll_results(client_sock)
+            while not self._shutdown_flag.value and not self._client_closed:
+                try:
+                    msg = Protocol.recv(client_sock)
+                    self.__handle_message(msg)
+                except socket.timeout:
+                    continue
+            while not self._shutdown_flag.value and not self._send_finished and not self._client_closed:
+                try:
+                    msg = Protocol.recv(client_sock)
+                    self.__handle_message(msg)
+                except socket.timeout:
+                    continue
+            while not self._shutdown_flag.value and self._expected_results and not self._client_closed:
                 self.__poll_results(client_sock)
         except OSError as e:
             logging.info(f'action: apuesta_almacenada | result: fail | error: {e}')

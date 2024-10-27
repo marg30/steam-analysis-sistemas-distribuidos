@@ -182,6 +182,7 @@ def generate_client_service(clients: list):
     clients_config=""
     for idx, config in enumerate(clients, 1):
         env_vars = ""
+        env_vars += f"    - CLIENT_ID={idx}\n"
         env_vars += f"    - GAMES_FNAME={config['games_fname']}\n"
         env_vars += f"    - REVIEWS_FNAME={config['reviews_fname']}\n"
         env_vars += f"    - GAMES_BATCH_SIZE={config['games_batch_size']}\n"
