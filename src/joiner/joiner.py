@@ -27,6 +27,7 @@ class Joiner():
         self._input_queue = SuscriberExchange(
             "joiner_exchange", # TODO: pls stop hardcoding this
             routing_keys=["games", routing_key],
+            queue_name=f"joiner_{routing_key}",
         )
         self._output_queue = PublisherUniformExchange(
             output_name,
