@@ -17,7 +17,7 @@ from mom.uniform_exchange import PublisherUniformExchange
 from config import ServerConfig
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
-from model.raw import genre_game, joiner_game, joiner_review, platform_game
+from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
 import random
 
 csv.field_size_limit(sys.maxsize)
@@ -55,6 +55,7 @@ class Server:
         self._petition_id = 0
         self._finished_games = False
         self._send_finished = False
+        self._await_client = True
         self._client_closed = False
         self._expected_results = self.__expected_results()
 
@@ -109,7 +110,7 @@ class Server:
 
     def __handle_games_batch(self, games_batch):
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
-        filtered_games = list(filter(lambda x: len(x) and len(x[36]), parsed_games))
+        filtered_games = list(filter(valid_game, parsed_games))
         msg = {
             "petition_id": self._petition_id,
             "type": "games",
@@ -152,7 +153,7 @@ class Server:
     def __handle_reviews_batch(self, reviews_batch):
         self.__notify_games_end()
         parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
-        filtered_reviews = filter(lambda x: len(x), parsed_reviews)
+        filtered_reviews = filter(valid_review, parsed_reviews)
         msg = {
             "petition_id": self._petition_id,
             "type": "reviews",
@@ -212,12 +213,14 @@ class Server:
         self._handlers[Protocol.code(msg)](msg)
     
     def __poll_results(self, client_sock):
+        logging.info(f"[{self._petition_id}] - Polling results")
         try:
             with self.results_exchange.next() as msg:
                 if msg is None:
                     return
                 try:
                     result=json.loads(msg)
+                    logging.info(f"[{self._petition_id}] - Sending: {result}")
                     Protocol.send(
                         client_sock,
                         ResultMessage().encode(result=result)
@@ -239,6 +242,7 @@ class Server:
         self._platform_forward = defaultdict(int)
         self._genre_forward = defaultdict(int)
         self._expected_results = self.__expected_results()
+        self._await_client = False
 
     def __close(self, msg):
         self._client_closed = True
@@ -277,7 +281,7 @@ class Server:
                     continue
             while not self._shutdown_flag.value and self._expected_results:
                 self.__poll_results(client_sock)
-            while not self._shutdown_flag.value and not self._client_closed:
+            while not self._shutdown_flag.value and self._await_client and not self._client_closed:
                 try:
                     msg = Protocol.recv(client_sock)
                     self.__handle_message(msg)

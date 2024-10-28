@@ -1,4 +1,5 @@
 import langid
+from langid.langid import load_model
 from mom.mom_exchange import SuscriberExchange
 from mom.uniform_exchange import PublisherExchange
 from common.filter import Filter
@@ -7,6 +8,9 @@ import math
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
+    def __init__(self, *args):
+        super().__init__(*args)
+        load_model()
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
@@ -31,8 +35,7 @@ class LanguageFilter(Filter):
         previous_processes = self._previous_processes_amount
         self._log(f"END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}")
         if (
-            end_handling_key not in self._ends_sent
-            and self._ends_received[end_handling_key] == previous_processes
+            self._ends_received[end_handling_key] == previous_processes
             and self._to_process[end_handling_key] == self._processed[end_handling_key]
         ):
             msgs = {key: json.dumps({
@@ -45,6 +48,7 @@ class LanguageFilter(Filter):
             self._log(f"Sent ENDs to: {msgs.keys()}")
             self._ends_sent.add(end_handling_key)
             self._log(f"Total records: {self._processed[end_handling_key]}.")
+            self._clean(data)
 
     def _to_forward_keys(self, data):
         keys = []

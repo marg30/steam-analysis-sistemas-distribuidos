@@ -71,3 +71,7 @@ class GameStorage(Storage):
         for game in self.get_games(petition_id):
             if game.metric >= percentile:
                 yield game
+
+    def clear(self, petition_id: int):
+        """Clear all the games for a specific petition_id."""
+        super().delete(GameStorageKeys.from_petition_id(petition_id))

@@ -51,3 +51,6 @@ class PlatformsStorage(Storage):
         updated_platforms = platforms.bump(platforms_dicts)
         super().save(PlatformsStorageKeys.from_petition_id(petition_id), updated_platforms)
         return updated_platforms
+
+    def clear(self, petition_id):
+        super().delete(PlatformsStorageKeys.from_petition_id(petition_id))

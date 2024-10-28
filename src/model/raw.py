@@ -1,3 +1,19 @@
+GAME_COLUMNS_INDEXES = [1, 2, 3, 17, 18, 19, 23, 24, 29, 36]
+REVIEW_COLUMNS_INDEXES = [0, 2, 3]
+
+def no_empty_indexes(data, indexes):
+    return all([data[cidx] != "" for cidx in indexes])
+
+def valid_game(game_data: list):
+    if not len(game_data):
+        return False
+    return no_empty_indexes(game_data, GAME_COLUMNS_INDEXES)
+
+def valid_review(review_data: list):
+    if not len(review_data):
+        return False
+    return no_empty_indexes(review_data, REVIEW_COLUMNS_INDEXES)
+
 def joiner_game(game_data: list):
     return {
         "app_id": int(game_data[0]),

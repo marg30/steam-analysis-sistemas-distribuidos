@@ -42,6 +42,7 @@ class Client:
         )
         for batch in games_chunk:
             Protocol.send(self._sock, GamesChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] GAMES RUN: {self.run}")
 
     def _send_review(self):
         reviews_batches = csv_chunk_generator(
@@ -51,6 +52,7 @@ class Client:
         )
         for batch in reviews_batches:
             Protocol.send(self._sock, ReviewsChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] REVIEWS RUN: {self.run}")
 
     def _send_end(self):
         logging.info("Sending end message")
@@ -99,6 +101,8 @@ class Client:
         self._end_run(start_time)
 
     def send_new_request(self):
+        self._results = defaultdict(list)
+        self._expected_results = RESULTS.copy()
         logging.info("Sending new request message")
         Protocol.send(self._sock, NewRequestMessage.encode())
 
