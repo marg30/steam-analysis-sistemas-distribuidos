@@ -46,6 +46,7 @@ class SuscriberExchange(MOMExchange):
         self.current_message = None
         result = self.channel.queue_declare(queue=queue_name, durable=True, exclusive=False)
         self.queue_name = result.method.queue
+        self.is_open = True
         if routing_keys:
             for key in routing_keys:
                 self.channel.queue_bind(
@@ -115,10 +116,19 @@ class SuscriberExchange(MOMExchange):
     def stop(self):
         try:
             self.channel.stop_consuming()
+            self.is_open = False
         except pika.exceptions.ChannelClosed as e:
             logging.error(f"Channel closed error: {e}")
         except Exception as e:
             logging.error(f"Unexpected error during channel stop consuming: {e}")
+
+    def close(self):
+        """
+        Closes the connection to RabbitMQ.
+        """
+        if self.is_open:
+            self.stop()
+        super().close()
 
 class PublisherExchange(MOMExchange):
     def __init__(
