@@ -9,6 +9,8 @@ from config import ClientConfig
 from protocol import Protocol
 from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChunkMessage, EndMessage
 from protocol.serialization.types import MessageTypes
+from protocol.serialization.new_request import NewRequestMessage
+from protocol.serialization.thank_you import ThankYouMessage
 from user_input import csv_chunk_generator
 
 RESULTS = [
@@ -21,6 +23,7 @@ RESULTS = [
 
 class Client:
     def __init__(self, config: ClientConfig):
+        self._runs = 0
         self._config = config
         self._sock = None
         self._shutdown_flag = False
@@ -31,27 +34,29 @@ class Client:
             handler=self.__handle_sigterm
         )
 
-    def _send_games(self, sock):
+    def _send_games(self):
         games_chunk = csv_chunk_generator(
             self._config.games_path,
             self._config.games_batch_size,
             skip_header=True
         )
         for batch in games_chunk:
-            Protocol.send(sock, GamesChunkMessage.encode(batch))
+            Protocol.send(self._sock, GamesChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] GAMES RUN: {self.run}")
 
-    def _send_review(self, sock):
+    def _send_review(self):
         reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
             self._config.reviews_batch_size,
             skip_header=True
         )
         for batch in reviews_batches:
-            Protocol.send(sock, ReviewsChunkMessage.encode(batch))
+            Protocol.send(self._sock, ReviewsChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] REVIEWS RUN: {self.run}")
 
-    def _send_end(self, sock):
+    def _send_end(self):
         logging.info("Sending end message")
-        Protocol.send(sock, EndMessage.encode())
+        Protocol.send(self._sock, EndMessage.encode())
 
     def _handle_result(self, msg):
         code = Protocol.code(msg)
@@ -70,21 +75,40 @@ class Client:
         if result["end"]:
             self._expected_results.remove(result["query"])
 
-    def _show_results(self, sock):
+    def _show_results(self):
         logging.info(f"Waiting for results")
-        sock.settimeout(2.0)
+        self._sock.settimeout(2.0)
         while not self._shutdown_flag and self._expected_results:
             try:
-                msg = Protocol.recv(sock)
+                msg = Protocol.recv(self._sock)
                 self._handle_result(msg)
             except socket.timeout:
                 continue
 
     def _end_run(self, start_time):
         self._results["execution_time"] = time.time() - start_time
-        with open(f"data/client-1.json", "w") as f:
+        with open(f"data/client-{self._config.id}_{self._runs:02}.json", "w") as f:
             json.dump(self._results, f)
         logging.info(f"Final Results: {json.dumps(self._results)}")
+        self._runs += 1
+
+    def send_files_and_wait_result(self):
+        start_time = time.time()
+        self._send_games()
+        self._send_review()
+        self._send_end()
+        self._show_results()
+        self._end_run(start_time)
+
+    def send_new_request(self):
+        self._results = defaultdict(list)
+        self._expected_results = RESULTS.copy()
+        logging.info("Sending new request message")
+        Protocol.send(self._sock, NewRequestMessage.encode())
+
+    def send_close(self):
+        logging.info("Sending close message")
+        Protocol.send(self._sock, ThankYouMessage.encode())
 
     def run(self):
         try:
@@ -93,12 +117,11 @@ class Client:
                 self._sock.connect((self._config.server_ip, self._config.server_port))
                 logging.info(f"Connecting to {self._config.server_ip}:{self._config.server_port}")
                 logging.info("Connected to the server.")
-                start_time = time.time()
-                self._send_games(self._sock)
-                self._send_review(self._sock)
-                self._send_end(self._sock)
-                self._show_results(self._sock)
-                self._end_run(start_time)
+                self.send_files_and_wait_result()
+                if self._config.send_twice:
+                    self.send_new_request()
+                    self.send_files_and_wait_result()
+                self.send_close()
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:

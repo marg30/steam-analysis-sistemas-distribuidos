@@ -7,7 +7,7 @@ from base_accumulator import BaseAccumulator
 class TopReviewsAccumulator(BaseAccumulator):
     name = "Query2Accumulator"
     output_type = "query_2_pre_result"
-    top5_games = defaultdict(list)
+    top10_games = defaultdict(list)
 
     def _init_communication(self, node_id, post_amount):
         self.input_source = SuscriberExchange(
@@ -27,7 +27,7 @@ class TopReviewsAccumulator(BaseAccumulator):
         data = {
             "petition_id": petition_id,
             "type": self.output_type,
-            "data": self.top5_games[petition_id]
+            "data": self.top10_games[petition_id]
         }
         self.output_queue.send_message(json.dumps(data))
         msg = json.dumps({
@@ -37,6 +37,12 @@ class TopReviewsAccumulator(BaseAccumulator):
         })
         self.output_queue.send_message(msg)
         self._log(f"Finished processing petition {petition_id}")
+        self._storage.empty_key(petition_id)
+        self._ends_received.pop(petition_id)
+        self._expected.pop(petition_id)
+        self._processed.pop(petition_id)
+        self.top10_games.pop(petition_id)
+
 
     def _handle(self, msg_dict):
         """Process a game message and update storage."""
@@ -47,7 +53,7 @@ class TopReviewsAccumulator(BaseAccumulator):
             return
         key = "games"
         actual_games = msg_dict[key]
-        top_5 = self.top5_games[petition_id]
+        top_10 = self.top10_games[petition_id]
         # TODO : careful with duplicated games
-        self.top5_games[petition_id] = heapq.nlargest(10, actual_games + top_5, lambda x: x["average_playtime"])
+        self.top10_games[petition_id] = heapq.nlargest(10, actual_games + top_10, lambda x: x["average_playtime"])
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1

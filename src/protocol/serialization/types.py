@@ -5,3 +5,5 @@ class MessageTypes(Enum):
     ReviewsChunk = b'2'
     End = b'3'
     Result = b'4'
+    NewRequest = b'5'
+    ThankYou = b'6'

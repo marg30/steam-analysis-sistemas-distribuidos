@@ -61,6 +61,9 @@ class Top10PlaytimeQuery:
         self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
         self._storage.clear(petition_id)
+        self._received_ends.pop(petition_id)
+        self._expected.pop(petition_id)
+        self._processed.pop(petition_id)
 
     def _handle_end_message(self, data):
         logging.info("Handling end message: %s", data)

@@ -46,7 +46,12 @@ class ShardManager:
         shard_path = self._shard_path(keys.keys)
         if not self._shard_exists(shard_path):
             return
-        shutil.rmtree(shard_path)
+        if shard_path.is_dir():
+            shutil.rmtree(shard_path)
+        if shard_path.is_file():
+            shard_path.unlink()
+        self.shards.remove(shard_path)
+        logging.info(f"[DEBUG] {shard_path}")
     
     def load_multiple(self, keys: StorageKeys) -> List[Optional[bytes]]:
         """Loads content from the corresponding shard"""
