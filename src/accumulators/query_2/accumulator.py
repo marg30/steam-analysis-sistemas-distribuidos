@@ -37,6 +37,11 @@ class TopReviewsAccumulator(BaseAccumulator):
         })
         self.output_queue.send_message(msg)
         self._log(f"Finished processing petition {petition_id}")
+        self._storage.empty_key(petition_id)
+        self._ends_received.pop(petition_id)
+        self._expected.pop(petition_id)
+        self._processed.pop(petition_id)
+
 
     def _handle(self, msg_dict):
         """Process a game message and update storage."""

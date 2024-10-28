@@ -118,13 +118,17 @@ class Joiner():
 
     def _check_and_handle_petition_finish(self, petition_id: int):
         if (
-            petition_id not in self._ends_sent
-            and self._ends_received[petition_id] == self._previous_processes_amount
+            self._ends_received[petition_id] == self._previous_processes_amount
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
             # TODO: This could fails with fewer messages than consumer processes
             msgs = {key: json.dumps(End(petition_id, self._to_forward[petition_id].get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
-            logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]}")
+            logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]} - ends sent: {self._ends_sent}")
             self._storage.clear(petition_id)
+            self._processed.pop(petition_id)
+            self._ends_received.pop(petition_id)
+            self._to_process.pop(petition_id)
+            self._to_forward.pop(petition_id)
+            self._ends_sent.remove(petition_id) # TODO: this is strange he

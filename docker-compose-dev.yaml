@@ -28,7 +28,7 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
-    - JOINER_AMOUNT=1
+    - JOINER_AMOUNT=4
     - QUERY1_AMOUNT=1
     - QUERY2_AMOUNT=1
     - QUERY3_AMOUNT=1
@@ -54,6 +54,50 @@ services:
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
+    - CLIENT_ID=1
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_BATCH_SIZE=30000
+    - REVIEWS_BATCH_SIZE=30000
+    - SEND_TWICE=true
+
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./data:/data
+    depends_on:
+      server:
+        condition: service_started
+
+  client2:
+    container_name: client2
+    image: client:latest
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    - CLIENT_ID=2
+    - GAMES_FNAME=little_games.csv
+    - REVIEWS_FNAME=little_dataset.csv
+    - GAMES_BATCH_SIZE=30000
+    - REVIEWS_BATCH_SIZE=30000
+
+    networks:
+    - testing_net
+    volumes:
+    - ./src/client/config.ini:/config.ini
+    - ./data:/data
+    depends_on:
+      server:
+        condition: service_started
+
+  client3:
+    container_name: client3
+    image: client:latest
+    entrypoint: python3 /main.py
+    environment:
+    - PYTHONUNBUFFERED=1
+    - CLIENT_ID=3
     - GAMES_FNAME=little_games.csv
     - REVIEWS_FNAME=little_dataset.csv
     - GAMES_BATCH_SIZE=30000
@@ -88,6 +132,66 @@ services:
     volumes:
     - ./src/joiner/config.ini:/config.ini
 
+  joiner2:
+    container_name: joiner2
+    image: joiner:latest
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=2
+      - OUTPUT_QUEUE=genre_filter
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - NODE_ID=2
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner3:
+    container_name: joiner3
+    image: joiner:latest
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=3
+      - OUTPUT_QUEUE=genre_filter
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - NODE_ID=3
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
+  joiner4:
+    container_name: joiner4
+    image: joiner:latest
+    entrypoint: python3 -m src.joiner.main
+    environment:
+      - PYTHONUNBUFFERED=1
+      - ROUTING_KEY=4
+      - OUTPUT_QUEUE=genre_filter
+      - MAX_WORKERS=4
+      - PRE_AMOUNT=1
+      - POST_AMOUNT=1
+      - NODE_ID=4
+    networks:
+    - testing_net
+    depends_on:
+      rabbitmq: 
+        condition: service_healthy
+    volumes:
+    - ./src/joiner/config.ini:/config.ini
+
   genre_filter1:
     container_name: genre_filter1
     image: genre-filter:latest
@@ -101,7 +205,7 @@ services:
         condition: service_healthy
     environment:
     - NODE_ID=1
-    - PRE_AMOUNT=1
+    - PRE_AMOUNT=4
     - INDIE_SHOOTER_CONSUMERS=1
     - INDIE_CONSUMERS=1
 
@@ -137,7 +241,7 @@ services:
     - PRE_AMOUNT=1
     - INDIE_POSITIVE_CONSUMERS=1
     - SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS=1
-    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=4
+    - SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS=6
 
   language_filter1:
     container_name: language_filter1
@@ -200,6 +304,38 @@ services:
         condition: service_healthy
     environment:
     - NODE_ID=4
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  language_filter5:
+    container_name: language_filter5
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=5
+    - PRE_AMOUNT=1
+    - CONSUMERS=1
+
+  language_filter6:
+    container_name: language_filter6
+    image: language-filter:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/filters/language_filter/config.ini:/config.ini
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+    - NODE_ID=6
     - PRE_AMOUNT=1
     - CONSUMERS=1
 
@@ -330,7 +466,7 @@ services:
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
-      - PRE_AMOUNT=4
+      - PRE_AMOUNT=6
     entrypoint: python3 /main.py
     networks:
     - testing_net

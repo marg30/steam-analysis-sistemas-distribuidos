@@ -55,6 +55,7 @@ class Server:
         self._petition_id = 0
         self._finished_games = False
         self._send_finished = False
+        self._await_client = True
         self._client_closed = False
         self._expected_results = self.__expected_results()
 
@@ -212,12 +213,14 @@ class Server:
         self._handlers[Protocol.code(msg)](msg)
     
     def __poll_results(self, client_sock):
+        logging.info(f"[{self._petition_id}] - Polling results")
         try:
             with self.results_exchange.next() as msg:
                 if msg is None:
                     return
                 try:
                     result=json.loads(msg)
+                    logging.info(f"[{self._petition_id}] - Sending: {result}")
                     Protocol.send(
                         client_sock,
                         ResultMessage().encode(result=result)
@@ -239,6 +242,7 @@ class Server:
         self._platform_forward = defaultdict(int)
         self._genre_forward = defaultdict(int)
         self._expected_results = self.__expected_results()
+        self._await_client = False
 
     def __close(self, msg):
         self._client_closed = True
@@ -277,7 +281,7 @@ class Server:
                     continue
             while not self._shutdown_flag.value and self._expected_results:
                 self.__poll_results(client_sock)
-            while not self._shutdown_flag.value and not self._client_closed:
+            while not self._shutdown_flag.value and self._await_client and not self._client_closed:
                 try:
                     msg = Protocol.recv(client_sock)
                     self.__handle_message(msg)

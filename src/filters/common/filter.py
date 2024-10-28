@@ -26,6 +26,13 @@ class Filter:
         self._ends_received = defaultdict(int)
         self._ends_sent = set()
 
+    def _clean(self, data):
+        end_handling_key = self.end_handling_key(data)
+        self._processed.pop(end_handling_key)
+        self._to_process.pop(end_handling_key)
+        self._to_forward.pop(data["petition_id"])
+        self._ends_received.pop(end_handling_key)
+
     def _init_communication(self, config):
         raise NotImplementedError(
             "This method should be implemented by subclasses"
@@ -58,8 +65,7 @@ class Filter:
             f"END - {self._ends_sent} {end_handling_key} : {data} - {self._to_process[end_handling_key]} - {self._processed[end_handling_key]}"
         )
         if (
-            end_handling_key not in self._ends_sent
-            and self._ends_received[end_handling_key] == previous_processes
+            self._ends_received[end_handling_key] == previous_processes
             and self._to_process[end_handling_key]
             == self._processed[end_handling_key]
         ):
@@ -76,9 +82,9 @@ class Filter:
                 for key in self._to_forward_keys(data)
             }
             self._log(f"Sent ENDs to: {msgs.keys()}")
-            self.output.send_messages(msgs)
-            self._ends_sent.add(end_handling_key)
             self._log(f"Total records: {self._processed[end_handling_key]}.")
+            self.output.send_messages(msgs)
+            self._clean(data)
 
     def __handle_sigterm(self, signum, frame):
         self._run = False
