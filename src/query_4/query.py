@@ -62,6 +62,7 @@ class EnglishNegativeReviewsAccumulator:
         self._ends_received.pop(petition_id)
         self._expected.pop(petition_id)
         self._processed.pop(petition_id)
+        self._petition_finished.remove(petition_id)
 
     def __handle_end(self, petition_id, n):
         self._expected[petition_id] += n
@@ -74,7 +75,6 @@ class EnglishNegativeReviewsAccumulator:
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
-        self.__handle_finish(petition_id)
         for data in msg_dict["reviews"]:
             app_id = data["app_id"]
             app_name = data["name"]
@@ -95,6 +95,7 @@ class EnglishNegativeReviewsAccumulator:
                 self._sent_games[petition_id] += 1
             self._storage.save_game(petition_id, game)
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self.__handle_finish(petition_id)
 
     def __call__(self):
         """Start processing messages from the input queue."""
