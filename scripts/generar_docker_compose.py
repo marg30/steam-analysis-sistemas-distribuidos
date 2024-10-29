@@ -187,6 +187,8 @@ def generate_client_service(clients: list):
         env_vars += f"    - REVIEWS_FNAME={config['reviews_fname']}\n"
         env_vars += f"    - GAMES_BATCH_SIZE={config['games_batch_size']}\n"
         env_vars += f"    - REVIEWS_BATCH_SIZE={config['reviews_batch_size']}\n"
+        if idx == 1:
+            env_vars += f"    - SEND_TWICE=true\n"
         clients_config += BASE_CLIENT.format(id=idx, env_vars=env_vars,data_dir=config["data_dir_path"])
     return clients_config
 
