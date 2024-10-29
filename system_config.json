@@ -21,8 +21,8 @@
         },
         {
             "data_dir_path":"data",
-            "games_fname":"little_games.csv",
-            "reviews_fname":"little_dataset.csv",
+            "games_fname":"large_games_sample.csv",
+            "reviews_fname":"large_reviews_sample.csv",
             "games_batch_size":30000,
             "reviews_batch_size":30000
         }

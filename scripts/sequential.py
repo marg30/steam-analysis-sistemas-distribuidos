@@ -60,7 +60,7 @@ def process_files(games_file, reviews_file, output_file="./sequential_output.csv
     reviews_q4["negative_score"] = reviews_q4["review_score"].apply(negative_score)
     reviews_q4_negatives = reviews_q4[reviews_q4["negative_score"] == 1].copy()
     reviews_count = reviews_q4_negatives.groupby('app_id').size().reset_index(name='count')
-    reviews_count_more_than_5000 = reviews_count[reviews_count["count"] > 10]
+    reviews_count_more_than_5000 = reviews_count[reviews_count["count"] > 5000]
     games_action_with_5000_negative_reviews = pd.merge(games_action_reduced, reviews_count_more_than_5000, left_on='AppID', right_on="app_id", how='inner')
     games_action_with_5000_negative_reviews = games_action_with_5000_negative_reviews[["AppID", "Name"]]
     games_action_with_5000_negative_reviews.shape
@@ -69,7 +69,7 @@ def process_files(games_file, reviews_file, output_file="./sequential_output.csv
     reviews_count_more_than_5000_with_text["review_language"] = reviews_count_more_than_5000_with_text['review_text'].apply(detect_language)
     reviews_count_more_than_5000_with_text_english = reviews_count_more_than_5000_with_text[reviews_count_more_than_5000_with_text["review_language"] == "en"]
     q4_results_app_ids = reviews_count_more_than_5000_with_text_english.groupby('app_id').size().reset_index(name='count')
-    q4_results_app_ids = q4_results_app_ids[q4_results_app_ids["count"] > 10]
+    q4_results_app_ids = q4_results_app_ids[q4_results_app_ids["count"] > 5000]
     q4_results_games_names = pd.merge(q4_results_app_ids, games_action_with_5000_negative_reviews, left_on='app_id', right_on="AppID", how='inner')["Name"]
     reviews_q5 = reviews_df_cleaned.copy()
     reviews_q5 = reviews_q5[["app_id", "review_score"]]
