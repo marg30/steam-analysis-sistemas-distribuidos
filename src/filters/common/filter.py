@@ -1,5 +1,4 @@
 import signal
-from collections import defaultdict
 from common.storage.meta_data_storage import MetaDataStorage
 import json
 from pathlib import Path
