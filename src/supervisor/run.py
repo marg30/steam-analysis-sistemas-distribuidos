@@ -6,8 +6,9 @@ import time
 
 from cache import TTLDict
 from config import SupervisorConfig
-from mom.mom_exchange import PublisherExchange, SuscriberExchange
 from multiprocessing import Manager, Process
+
+from udp.connection import SocketMode, UDPSocket
 
 class Run:
 
@@ -19,6 +20,8 @@ class Run:
         self._supervisors_status = TTLDict(
             ttl=self.config.time_between_status * 10
         )
+        self.is_leader = False
+        self.sock = None
 
     def stop(self):
         logging.info(f"[SUPERVISOR_{self.config.node_id}] Received shutdown request.")
@@ -36,15 +39,13 @@ class Run:
             }
         })
 
-    def __publish_healthcheck(self):
-        supervisor_exchange = PublisherExchange(
-            'supervisors_exchange',
-        )
+    def __publish_heartbeat(self):
+        sock = UDPSocket(mode=SocketMode.BROADCAST)
         while not self._shutdown_flag.value:
             logging.info(f"[SUPERVISOR_{self.config.node_id}] Sending status")
-            supervisor_exchange.send_message(
-                self.__build_status(),
-                routing_key='supervisors'
+            sock.send_broadcast(
+                self.__build_status(), 12345 # UNHARDCODE PORT
+
             )
             time.sleep(self.config.time_between_status)
 
@@ -67,19 +68,13 @@ class Run:
         self._supervisors_status[incoming_node_id] = data["status"]
 
     def run(self):
-        p = Process(target=self.__publish_healthcheck, args=())
+        p = Process(target=self.__publish_heartbeat, args=())
         p.start()
+        self.start_time = time.time()
         self._processes.append(p)
-        subscriber = SuscriberExchange(
-            exchange_name='supervisors_exchange',
-            routing_keys=['supervisors'],
-            queue_name=f'supervisor_{self.config.node_id}'
-        )
+        self.sock = UDPSocket()
+        self.sock.bind(('', 12345)) # UNHARDCODE PORT
         while not self._shutdown_flag.value:
-            with subscriber.next() as encoded_msg:
-                logging.info(f"[SUPERVISOR_{self.config.node_id}] Dequeued msg")
-                if encoded_msg is None:
-                    break
-                data = json.loads(encoded_msg)
-                self._handle(data)
+            msg, _ = self.sock.receive()
+            self._handle(msg)
             self.__check_nodes()

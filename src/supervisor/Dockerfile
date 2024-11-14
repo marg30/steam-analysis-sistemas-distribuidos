@@ -4,6 +4,6 @@ RUN apk add docker
 RUN pip3 install pika
 COPY src/common /common
 COPY src/node /node
-COPY src/mom /mom
 COPY src/supervisor/ /
+COPY src/udp /udp
 ENTRYPOINT ["/bin/sh"]
