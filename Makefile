@@ -22,6 +22,7 @@ docker-image:
 	docker build -f ./src/query_5/Dockerfile -t "query5:latest" .
 	docker build -f ./src/query_4/Dockerfile -t "query4:latest" .
 	docker build -f ./src/accumulators/Dockerfile -t "queryaccumulator:latest" .
+	docker build -f ./src/supervisor/Dockerfile -t "supervisor:latest" .
 .PHONY: docker-image
 
 docker-compose-up: docker-image

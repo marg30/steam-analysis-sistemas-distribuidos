@@ -1,5 +1,8 @@
-import sys
 import json
+import re
+import sys
+
+SERVICES_TO_MONITOR_REGEX = r"^\s{2}((?!testing_net|rabbitmq|client[a-zA-Z0-9_]*)[a-zA-Z0-9_]+):\s*$"
 
 BASE_COMPOSE = """
 name: steam-analysis
@@ -161,6 +164,22 @@ BASE_ACCUMULATOR = """
         condition: service_healthy
 """
 
+BASE_SUPERVISOR = """
+  {name}:
+    container_name: {name}
+    image: supervisor:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/supervisor/config.ini:/config.ini
+    - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID={id}
+      - NODES_TO_CHECK={nodes_to_check}
+"""
+
 def generate_server_service(services: dict):
     env_vars = ""
     is_first_env = True
@@ -287,7 +306,7 @@ def generate_docker_compose(config: dict):
     services = config["services_config"]
     base += generate_server_service(services)
     base += generate_client_service(config["clients_config"])
-    for s, config in services.items():
+    for s, _ in services.items():
         if "query" in s:
            continue
         base += SERVICE_MAP[s](services)
@@ -306,6 +325,13 @@ def generate_docker_compose(config: dict):
               folder=query_name,
               pre=pre_dependency
           )
+    services_to_monitor = re.findall(SERVICES_TO_MONITOR_REGEX, base, re.MULTILINE)
+    for i in range(1, int(config["general_config"]["supervisors_amount"])+1):
+      base += BASE_SUPERVISOR.format(
+          id=i,
+          name=f"supervisor_{i}",
+          nodes_to_check=",".join(services_to_monitor)
+      )
     return base
 
 if __name__ == "__main__":
