@@ -12,6 +12,7 @@ def main():
     parser = JoinerArgumentParser()
     args = parser.parse_args()
     Node(
+        config.node_name,
         Joiner,
         config.node_id,
         args.routing_key,
