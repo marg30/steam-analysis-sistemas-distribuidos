@@ -39,7 +39,6 @@ class Joiner():
         self._storage = GameStorage(data_dir)
         self.pipe = pipe
 
-        # END handle related variables
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
         self._previous_processes_amount = pre_amount
         self._ends_sent = set()
