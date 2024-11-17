@@ -74,7 +74,7 @@ BASE_JOINER = """
   joiner{id}:
     container_name: joiner{id}
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 -m joiner.main
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner{id}

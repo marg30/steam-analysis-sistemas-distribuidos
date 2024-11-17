@@ -1,13 +1,9 @@
-FROM python:3.9-slim as joiner
-
-COPY src/mom /src/mom
-COPY src/common /src/common
-COPY src/joiner/ /src/joiner
-COPY src/node/ /src/node
-COPY src/model /src/model
-RUN touch /src/__init__.py
-RUN touch /__init__.py
-WORKDIR /
-
-RUN pip install --no-cache-dir pika
+FROM rabbitmq-python-base:0.0.1
+RUN mkdir -p /mom
+COPY src/mom/*.py /mom
+COPY src/common /common
+COPY src/joiner/ /joiner
+COPY src/node/ /node
+COPY src/model /model
+COPY src/udp /udp
 ENTRYPOINT ["/bin/sh"]

@@ -1,4 +1,4 @@
-from src.common.config import BaseConfig
+from common.config import BaseConfig
 
 MAX_WORKERS_KEY="MAX_WORKERS"
 LOGGING_LEVEL_KEY="LOGGING_LEVEL"

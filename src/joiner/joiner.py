@@ -5,11 +5,10 @@ import math
 import json
 from multiprocessing import Pipe
 
-from src.mom.uniform_exchange import PublisherUniformExchange
-from src.mom.mom_exchange import SuscriberExchange
-from src.joiner.models import GameInfo, Review, JoinedData, End
-from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
-from src.joiner.parser import InputMessageParser
+from mom.uniform_exchange import PublisherUniformExchange
+from mom.mom_exchange import SuscriberExchange
+from joiner.models import JoinedData, End
+from joiner.storage.game_storage import GameStorage, GameStorageKeys
 
 
 class Joiner():
