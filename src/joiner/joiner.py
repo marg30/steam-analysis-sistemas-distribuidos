@@ -115,7 +115,7 @@ class Joiner():
         self._check_and_handle_petition_finish(petition_id)
 
     def _check_and_handle_petition_finish(self, petition_id: int):
-        meta_data = self._meta_data_storage.load_from_file(petition_id)
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
         if self._ready_to_send_end(meta_data, self._previous_processes_amount):
             # TODO: This could fails with fewer messages than consumer processes
             msgs = {key: json.dumps(End(petition_id, meta_data.to_forward.get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
@@ -123,7 +123,7 @@ class Joiner():
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {meta_data.processed} - ends sent: {self._ends_sent}")
             self._storage.clear(petition_id)
-            self._meta_data_storage.clear(petition_id)
+            self._meta_data_storage.clear_petition(petition_id)
             self._ends_sent.remove(petition_id) # TODO: this is strange he
 
     def _ready_to_send_end(self, meta_data, previous_processes):

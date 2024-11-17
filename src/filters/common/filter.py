@@ -26,7 +26,7 @@ class Filter:
 
     def _clean(self, data):
         end_handling_key = self.end_handling_key(data)
-        self.storage.clear(end_handling_key)
+        self.storage.clear_petition(end_handling_key)
 
     def _init_communication(self, config):
         raise NotImplementedError(
@@ -70,7 +70,7 @@ class Filter:
         end_handling_key = self.end_handling_key(data)
         self.storage.increase_ends_received(end_handling_key)
         self.storage.increase_to_process(end_handling_key, data["processed_records"])
-        meta_data = self.storage.load_from_file(end_handling_key)
+        meta_data = self.storage.get_meta_data_for_petition(end_handling_key)
         previous_processes = self._previous_processes(data)
         self._log(
             f"END - {self._ends_sent} {end_handling_key} : {data} - {meta_data.to_process} - {meta_data.processed}"
