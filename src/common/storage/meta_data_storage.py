@@ -3,7 +3,6 @@ import os
 import logging
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
-from atomicwrites import atomic_write
 try:
     from common.storage.sharding import Storageable
 except ImportError as e:
