@@ -2,7 +2,8 @@
     "general_config": {
         "system_name": "My System",
         "data_dir": "data",
-        "logging_level": "INFO"
+        "logging_level": "INFO",
+        "supervisors_amount": 3
     },
     "clients_config": [
         {

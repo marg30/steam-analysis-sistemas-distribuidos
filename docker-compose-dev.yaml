@@ -493,3 +493,45 @@ services:
     depends_on:
       rabbitmq:
         condition: service_healthy
+
+  supervisor_1:
+    container_name: supervisor_1
+    image: supervisor:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/supervisor/config.ini:/config.ini
+    - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=1
+      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1
+
+  supervisor_2:
+    container_name: supervisor_2
+    image: supervisor:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/supervisor/config.ini:/config.ini
+    - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=2
+      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1
+
+  supervisor_3:
+    container_name: supervisor_3
+    image: supervisor:latest
+    entrypoint: python3 /main.py
+    networks:
+    - testing_net
+    volumes:
+    - ./src/supervisor/config.ini:/config.ini
+    - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      - PYTHONUNBUFFERED=1
+      - NODE_ID=3
+      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1
