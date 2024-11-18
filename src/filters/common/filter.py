@@ -100,7 +100,7 @@ class Filter:
     def _log(self, message, level=logging.INFO):
         logging.log(level, f"[{self.filter_name}] {message}")
 
-    def start(self):
+    def run(self):
         """
         Main process loop for receiving and processing messages.
         """
