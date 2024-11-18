@@ -5,6 +5,7 @@ OUTPUT_QUEUE_KEY="OUTPUT_QUEUE"
 TARGET_AMOUNT_KEY="TARGET_AMOUNT"
 PRE_AMOUNT_KEY="PRE_AMOUNT"
 NODE_ID_KEY="NODE_ID"
+NODE_NAME_KEY="NODE_NAME"
 
 class Query4Config(BaseConfig):
 
@@ -15,3 +16,4 @@ class Query4Config(BaseConfig):
         self.target_amount = float(self.read(TARGET_AMOUNT_KEY))
         self.pre_amount = int(self.read(PRE_AMOUNT_KEY))
         self.node_id = int(self.read(NODE_ID_KEY))
+        self.node_name = self.read(NODE_NAME_KEY)

@@ -3,6 +3,7 @@ import logging
 import json
 from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from config import Query4Config
+from node.node import Node
 from query import EnglishNegativeReviewsAccumulator
 
 def main():
@@ -19,12 +20,14 @@ def main():
         config.output_queue,
         sharding_fn=lambda x: json.loads(x)["petition_id"],
     )
-    EnglishNegativeReviewsAccumulator(
+    Node(
+        config.node_name,
+        EnglishNegativeReviewsAccumulator,
         input_queue,
         output_queue,
         target_amount=config.target_amount,
         pre_amount=config.pre_amount,
-    )()
+    ).run()
 
 if __name__ == "__main__":
     main()

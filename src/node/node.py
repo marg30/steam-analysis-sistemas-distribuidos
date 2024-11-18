@@ -15,7 +15,7 @@ class Node:
         """Initialize the Node class."""
         self.node_name = node_name
         (self.pipe, child_pipe) = Pipe(duplex=False)
-        kwargs["pipe"] = child_pipe
+        # kwargs["pipe"] = child_pipe
         self.subprocess = subprocess_cls(*args, **kwargs)
         self.heartbeat_shutdown = Manager().Value('i', 0)
         self.heartbeat_process = None
@@ -39,7 +39,7 @@ class Node:
     def __publish_heartbeat(self):
         sock = UDPSocket(mode=SocketMode.BROADCAST)
         while not self.heartbeat_shutdown.value:
-            logging.info(f"sending status")
+            logging.debug(f"[{self.node_name}] sending status")
             sock.send_broadcast(
                 self.__build_status(), 12345 # UNHARDCODE PORT
             )

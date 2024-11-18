@@ -10,9 +10,8 @@ from udp.connection import UDPSocket
 
 class Run:
 
-    def __init__(self, config: SupervisorConfig, pipe):
+    def __init__(self, config: SupervisorConfig):
         self.config = config
-        self.pipe = pipe
         self._shutdown_flag = Manager().Value('i', 0)
         self._nodes_status = TTLDict(
             ttl=self.config.time_between_status * 10

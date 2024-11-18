@@ -73,7 +73,10 @@ class Client:
         else:
             self._results[result["query"]] = result["results"]
         if result["end"]:
-            self._expected_results.remove(result["query"])
+            if result["query"] in self._expected_results:
+                self._expected_results.remove(result["query"])
+            else:
+                logging.error(f"[DEBUG] {result['query']} - {list(self._expected_results.keys())}")
 
     def _show_results(self):
         logging.info(f"Waiting for results")

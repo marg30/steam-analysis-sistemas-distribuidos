@@ -21,7 +21,6 @@ class Joiner():
         data_dir: str,
         pre_amount: int,
         post_amount: int,
-        pipe: Pipe, # type: ignore
     ):
         self._run = True
         self._input_queue = SuscriberExchange(
@@ -34,7 +33,6 @@ class Joiner():
             {"genre": post_amount},
         )
         self._storage = GameStorage(data_dir)
-        self.pipe = pipe
 
         # END handle related variables
         self._processed = defaultdict(int)
@@ -57,7 +55,7 @@ class Joiner():
         """Cleanup resources and connections."""
         self._input_queue.close()
         self._output_queue.close()
-        self.pipe.close()
+        # self.pipe.close()
 
     def run(self):
         """Main loop of the joiner"""

@@ -83,7 +83,7 @@ class Top10PlaytimeQuery:
             })
         self.__handle_finish(petition_id)
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Top 10 Playtime Accumulator...")
         while self._run:

@@ -97,7 +97,7 @@ class EnglishNegativeReviewsAccumulator:
         self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
         self.__handle_finish(petition_id)
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Negative Shooters in English Accumulator...")
         while self._run:
