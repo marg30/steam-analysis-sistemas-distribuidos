@@ -61,8 +61,7 @@ class Run:
 
     def _handle_end_message(self, data):
         petition_id = data["petition_id"]
-        self._meta_data_storage.increase_to_process(petition_id, data["processed_records"])
-        self._meta_data_storage.increase_ends_received(petition_id)
+        self._meta_data_storage.update_with_end_information(petition_id, data["processed_records"])
         self.__handle_finish(petition_id)
 
     def _process_data(self, data):

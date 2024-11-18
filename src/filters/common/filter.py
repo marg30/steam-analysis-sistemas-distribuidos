@@ -68,8 +68,7 @@ class Filter:
 
     def _handle_end_message(self, data):
         end_handling_key = self.end_handling_key(data)
-        self.storage.increase_ends_received(end_handling_key)
-        self.storage.increase_to_process(end_handling_key, data["processed_records"])
+        self.storage.update_with_end_information(end_handling_key, data["processed_records"])
         meta_data = self.storage.get_meta_data_for_petition(end_handling_key)
         previous_processes = self._previous_processes(data)
         self._log(

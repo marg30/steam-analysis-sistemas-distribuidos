@@ -86,36 +86,32 @@ class MetaDataStorage:
     def update_meta_data(self, petition_id: int, **kwargs):
         """Update specific fields of metadata for a petition."""
         meta = self.get_meta_data_for_petition(petition_id)
-        for key, value in kwargs.items():
-            if hasattr(meta, key):
-                setattr(meta, key, value)
+        for field, increment in kwargs.items():
+            if hasattr(meta, field):
+                current_value = getattr(meta, field)
+                # Handle increments for dicts separately
+                if isinstance(current_value, dict) and isinstance(increment, dict):
+                    for key, value in increment.items():
+                        current_value[key] = current_value.get(key, 0) + value
+                else:
+                    if current_value == math.inf:
+                        setattr(meta, field, increment)
+                    else:
+                         setattr(meta, field, current_value + increment)
         self._save_all()
         logging.debug(f"Updated metadata for petition {petition_id}: {meta.dict()}")
 
     def increase_to_forward(self, petition_id: int, key: str):
         """Increment the count for a specific key in the to_forward dictionary."""
-        meta_data = self.get_meta_data_for_petition(petition_id)
-        meta_data.to_forward[key] = meta_data.to_forward.get(key, 0) + 1
-        self.update_meta_data(petition_id, to_forward=meta_data.to_forward)
+        self.update_meta_data(petition_id, to_forward={ key: 1 })
 
-    def increase_ends_received(self, petition_id: int):
-        """Increment the ends_received count for a specific petition ID."""
-        meta_data = self.get_meta_data_for_petition(petition_id)
-        self.update_meta_data(petition_id, ends_received=meta_data.ends_received + 1)
-
-    def increase_to_process(self, petition_id: int, to_process: int):
-        """Increment the to_process count for a specific petition ID."""
-        meta_data = self.get_meta_data_for_petition(petition_id)
-        if meta_data.to_process == math.inf:
-            self.update_meta_data(petition_id, to_process=to_process)
-        else:
-            self.update_meta_data(petition_id, to_process=meta_data.to_process + to_process)  
+    def update_with_end_information(self, petition_id: int, to_process: int):
+        """Update metadata with end information for a specific petition ID."""
+        self.update_meta_data(petition_id, to_process=to_process, ends_received=1)
 
     def increase_processed(self, petition_id: int):
         """Increment the processed count for a specific petition ID."""
-        meta_data = self.get_meta_data_for_petition(petition_id)
-        self.update_meta_data(petition_id, processed=meta_data.processed + 1)
-
+        self.update_meta_data(petition_id, processed=1)
 
     def clear_petition(self, petition_id: int):
         """Remove metadata for a specific petition ID."""

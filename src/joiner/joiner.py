@@ -85,8 +85,7 @@ class Joiner():
             self._storage.save_game(games_msg["petition_id"], game)
 
     def _handle_end(self, end: End):
-        self._meta_data_storage.increase_to_process(end["petition_id"], end["processed_records"])
-        self._meta_data_storage.increase_ends_received(end["petition_id"])
+        self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
         self._check_and_handle_petition_finish(end["petition_id"])
 
     def _handle_review(self, reviews_msg: dict):

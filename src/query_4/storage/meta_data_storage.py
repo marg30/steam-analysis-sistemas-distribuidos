@@ -71,5 +71,4 @@ class Query4MetaDataStorage(MetaDataStorage):
         return self.meta_data.petitions.setdefault(petition_id, MetaDataQuery4ForPetition())
 
     def increase_sent_games(self, petition_id):
-        meta_data = self.get_meta_data_for_petition(petition_id)
-        self.update_meta_data(petition_id, sent_games=meta_data.sent_games + 1)
+        self.update_meta_data(petition_id, sent_games=1)

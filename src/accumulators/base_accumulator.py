@@ -69,8 +69,7 @@ class BaseAccumulator:
         self._meta_data_storage.clear_petition(petition_id)
 
     def _handle_end(self, petition_id, n):
-        self._meta_data_storage.increase_to_process(petition_id, n)
-        self._meta_data_storage.increase_ends_received(petition_id)
+        self._meta_data_storage.update_with_end_information(petition_id, n)
         self._handle_finish(petition_id)
 
     def _handle(self, msg_dict):
