@@ -5,6 +5,8 @@ from collections import defaultdict
 from pathlib import Path
 from mom.mom_queue import MOMQueue
 from storage.games import GameStorage
+from common.storage.meta_data_storage import MetaDataStorage
+
 
 QUERY_NAME = "Query5 - Negative Shooters 90 Percentile"
 
@@ -21,11 +23,9 @@ class PercentileReviewsAccumulator:
         self.output_queue = output_queue
         self.target_percentile = target_percentile
         self._pre_amount = pre_amount
-        self._ends_received = defaultdict(int)
         self._run = True
         self._storage = GameStorage(Path("/data"))
-        self._expected = defaultdict(int)
-        self._processed = defaultdict(int)
+        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
@@ -35,13 +35,10 @@ class PercentileReviewsAccumulator:
         self.output_queue.close()
 
     def __check_finished(self, petition_id):
-        if self._ends_received[petition_id] < self._pre_amount:
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
+        if meta_data.ends_received < self._pre_amount:
             return False
-        expected = self._expected.get(petition_id, None)
-        processed = self._processed.get(petition_id, 0)
-        if expected is None:
-            return False
-        return processed >= expected
+        return meta_data.processed >= meta_data.to_process
 
 
     def __handle_finish(self, petition_id):
@@ -58,13 +55,10 @@ class PercentileReviewsAccumulator:
         self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
         self._storage.clear(petition_id)
-        self._ends_received.pop(petition_id)
-        self._expected.pop(petition_id)
-        self._processed.pop(petition_id)
+        self._meta_data_storage.clear_petition(petition_id)
 
     def __handle_end(self, petition_id, n):
-        self._expected[petition_id] += n
-        self._ends_received[petition_id] += 1
+        self._meta_data_storage.update_with_end_information(petition_id, n)
         self.__handle_finish(petition_id)
 
     def __handle(self, msg_dict):
@@ -74,7 +68,7 @@ class PercentileReviewsAccumulator:
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
         self._storage.save_game_data(petition_id, msg_dict["data"])
-        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self._meta_data_storage.increase_processed(petition_id)
         self.__handle_finish(petition_id)
 
     def run(self):
