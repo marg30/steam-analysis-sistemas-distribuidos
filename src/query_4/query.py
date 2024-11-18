@@ -5,7 +5,7 @@ from collections import defaultdict
 from pathlib import Path
 from mom.mom_queue import MOMQueue
 from storage.games import GameStorage, Game
-from common.storage.meta_data_storage import MetaDataStorage
+from storage.meta_data_storage import Query4MetaDataStorage
 
 QUERY_NAME = "Query4 - Negative Shooters in English"
 
@@ -24,10 +24,8 @@ class EnglishNegativeReviewsAccumulator:
         self._pre_amount = pre_amount
         self._run = True
         self._storage = GameStorage(Path("/data"))
-        self._petition_finished = set()
-        self._sent_games = defaultdict(int)
         self._storage = GameStorage(Path("/data"))
-        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
+        self._meta_data_storage = Query4MetaDataStorage(Path("/meta_data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def __handle_sigterm(self, signum, frame):
@@ -54,10 +52,9 @@ class EnglishNegativeReviewsAccumulator:
         }
         self.output_queue.send_message(json.dumps(data))
         logging.info("Finished processing petition %s", petition_id)
-        self._petition_finished.add(petition_id)
+        self._meta_data_storage.add_petition_finished(petition_id)
         self._storage.clear(petition_id)
         self._meta_data_storage.clear_petition(petition_id)
-        self._petition_finished.remove(petition_id)
 
     def __handle_end(self, petition_id, n):
         self._meta_data_storage.increase_to_process(petition_id, n)
@@ -83,11 +80,11 @@ class EnglishNegativeReviewsAccumulator:
                     "petition_id": petition_id,
                     "results": app_name,
                     "query": QUERY_NAME,
-                    "end": petition_id in self._petition_finished,
+                    "end": petition_id in self._meta_data_storage.get_finished_petitions(),
                 }
                 self.output_queue.send_message(json.dumps(data))
                 game.sent = True
-                self._sent_games[petition_id] += 1
+                self._meta_data_storage.increase_sent_games(petition_id)
             self._storage.save_game(petition_id, game)
         self._meta_data_storage.increase_processed(petition_id)
         self.__handle_finish(petition_id)
