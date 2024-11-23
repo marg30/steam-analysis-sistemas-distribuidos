@@ -1,3 +1,4 @@
+from enum import Enum
 import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -14,6 +15,7 @@ class MetaDataQuery4(Storageable):
     """Data model to store meta data information."""
     petitions: dict = field(default_factory=dict)
     petition_finished: set = field(default_factory=set)
+    msg_statuses: dict = field(default_factory=dict)
 
     dict = asdict
 
@@ -35,7 +37,7 @@ class MetaDataQuery4(Storageable):
             k: MetaDataQuery4ForPetition(**v) for k, v in petitions_data.items()
         }
 
-        return MetaDataQuery4(petitions=petitions, **data)
+        return MetaDataQuery4(petitions=petitions, msg_statuses=data.get("msg_statuses", {}), petition_finished=set(data.get("petition_finished", [])))
 
 class Query4MetaDataStorage(MetaDataStorage):
     """Object to store and retrieve MetaDataQuery4 data"""

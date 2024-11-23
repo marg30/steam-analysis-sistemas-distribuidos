@@ -85,6 +85,7 @@ class Joiner():
             self._storage.save_game(games_msg["petition_id"], game)
 
     def _handle_end(self, end: End):
+        logging.info(f"Received end message: {end}")
         self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
         self._check_and_handle_petition_finish(end["petition_id"], end["sequence"])
 
@@ -123,7 +124,7 @@ class Joiner():
                         "type": "END",
                         "petition_id": petition_id,
                         "processed_records": meta_data.to_forward.get(key, 0),
-                        "sequence": sequence,
+                        "sequence": f"{sequence}-{key}",
                     }
                 )
                 for key in self._output_queue._routing_keys()

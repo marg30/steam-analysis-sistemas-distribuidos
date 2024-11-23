@@ -59,7 +59,7 @@ class Filter:
                 "petition_id": data["petition_id"],
                 "processed_records": meta_data.to_forward.get(key, 0),
                 "type": "END",
-                "sequence": data["sequence"],
+                "sequence": f"{data['sequence']}-{key}",
         }) for key in keys}
     
     def _send_end_messages(self, data, meta_data):

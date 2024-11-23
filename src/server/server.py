@@ -120,12 +120,14 @@ class Server:
         }
         joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
         self._processed[joiner_key] += 1
+        self._current_sequence[self._petition_id] += 1
 
         # To filters
         # Platform
         msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
         platform_key = self.platform_exchange.send_message(json.dumps(msg))
         self._platform_forward[platform_key] += 1
+        self._current_sequence[self._petition_id] += 1
         # Genre
         msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
         genre_key = self.genre_exchange.send_message(json.dumps(msg))
@@ -140,19 +142,21 @@ class Server:
             (self.platform_exchange, self._platform_forward, False),
             (self.genre_exchange, self._genre_forward, True),
         ]:
-            msgs = {key: {
+            msgs = {}
+            for key in exchange._routing_keys():
+                msgs[key] = {
                     "petition_id":self._petition_id,
                     "processed_records":processed[key],
                     "type":"END",
                     "sequence":self._current_sequence[self._petition_id],
-                } for key in exchange._routing_keys()}
+                }
+                self._current_sequence[self._petition_id] += 1
             for key in msgs.keys():
                 end_msg = msgs[key]
                 if check_year:
                     end_msg["check_year"] = True
                 msgs[key] = json.dumps(end_msg)
             exchange.send_messages(msgs)
-        self._current_sequence[self._petition_id] += 1
         self._finished_games = True
 
     def __handle_reviews_batch(self, reviews_batch):
@@ -182,7 +186,7 @@ class Server:
                 }),
                 routing_key=str(i),
             )
-        self._current_sequence[self._petition_id] += 1
+            self._current_sequence[self._petition_id] += 1
         self._send_finished = True
 
     def __handle_batch_chunk(

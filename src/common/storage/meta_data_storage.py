@@ -1,4 +1,5 @@
 import json
+from enum import Enum
 import os
 import logging
 from dataclasses import asdict, dataclass, field
@@ -9,6 +10,9 @@ except ImportError as e:
     from src.common.storage.sharding import Storageable
 import math
 
+class ProcessState(Enum):
+    """Enum to represent the state of a petition."""
+    NOT_STARTED = 0
 
 
 @dataclass
@@ -18,6 +22,7 @@ class MetaDataForPetition(Storageable):
     ends_received: int = 0
     to_process: int = math.inf
     to_forward: dict = field(default_factory=dict)
+    msg_statuses: dict = field(default_factory=dict)
 
     dict = asdict
 
@@ -97,17 +102,16 @@ class MetaDataStorage:
                     if current_value == math.inf:
                         setattr(meta, field, increment)
                     else:
-                         setattr(meta, field, current_value + increment)
-        self._save_all()
+                        setattr(meta, field, current_value + increment)
         logging.debug(f"Updated metadata for petition {petition_id}: {meta.dict()}")
 
     def increase_to_forward(self, petition_id: int, key: str):
         """Increment the count for a specific key in the to_forward dictionary."""
         self.update_meta_data(petition_id, to_forward={ key: 1 })
 
-    def update_with_end_information(self, petition_id: int, to_process: int):
+    def update_with_end_information(self, petition_id: int, to_process: int, ends_received: int = 1):
         """Update metadata with end information for a specific petition ID."""
-        self.update_meta_data(petition_id, to_process=to_process, ends_received=1)
+        self.update_meta_data(petition_id, to_process=to_process, ends_received=ends_received)
 
     def increase_processed(self, petition_id: int):
         """Increment the processed count for a specific petition ID."""
@@ -117,5 +121,16 @@ class MetaDataStorage:
         """Remove metadata for a specific petition ID."""
         if petition_id in self.meta_data.petitions:
             del self.meta_data.petitions[petition_id]
-            self._save_all()
             logging.info(f"Cleared metadata for petition {petition_id}")
+
+    def store(self):
+        """Store metadata to the storage file."""
+        self._save_all()
+        logging.info("Stored metadata to file")
+
+    def update_status(self, petition_id, sequence, status):
+        petition_md = self.get_meta_data_for_petition(petition_id)
+        petition_md.msg_statuses[sequence] = status
+
+    def get_status(self, petition_id, sequence):
+        return self.get_meta_data_for_petition(petition_id).msg_statuses.get(sequence, ProcessState.NOT_STARTED)
