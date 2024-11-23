@@ -86,10 +86,10 @@ class Joiner():
         for game in games_msg["games"]:
             self._storage.save_game(games_msg["petition_id"], game)
 
-    def _handle_end(self, end: End):
+    def _handle_end(self, end: dict):
         self._to_process[end["petition_id"]] = end["processed_records"]
         self._ends_received[end["petition_id"]] += 1
-        self._check_and_handle_petition_finish(end["petition_id"])
+        self._check_and_handle_petition_finish(end["petition_id"], end["sequence"])
 
     def _handle_review(self, reviews_msg: dict):
         petition_id = reviews_msg["petition_id"]
@@ -109,20 +109,31 @@ class Joiner():
             {
                 "petition_id": petition_id,
                 "type": "joiner_reviews",
-                "reviews": joined_reviews
+                "reviews": joined_reviews,
+                "sequence": reviews_msg["sequence"],
             }
         ))
         processed = self._to_forward[petition_id].get(key, 0) + 1
         self._to_forward[petition_id][key] = processed
-        self._check_and_handle_petition_finish(petition_id)
+        self._check_and_handle_petition_finish(petition_id, reviews_msg["sequence"])
 
-    def _check_and_handle_petition_finish(self, petition_id: int):
+    def _check_and_handle_petition_finish(self, petition_id: int, sequence: int):
         if (
             self._ends_received[petition_id] == self._previous_processes_amount
             and self._to_process[petition_id] == self._processed[petition_id]
         ):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps(End(petition_id, self._to_forward[petition_id].get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
+            msgs = {
+                key: json.dumps(
+                    {
+                        "type": "END",
+                        "petition_id": petition_id,
+                        "processed_records": self._to_forward[petition_id].get(key, 0),
+                        "sequence": sequence,
+                    }
+                )
+                for key in self._output_queue._routing_keys()
+            }
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]} - ends sent: {self._ends_sent}")
