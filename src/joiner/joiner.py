@@ -114,25 +114,6 @@ class Joiner():
         self._check_and_handle_petition_finish(petition_id, reviews_msg["sequence"])
 
     def _check_and_handle_petition_finish(self, petition_id: int, sequence: int):
-        if (
-            self._ends_received[petition_id] == self._previous_processes_amount
-            and self._to_process[petition_id] == self._processed[petition_id]
-        ):
-            # TODO: This could fails with fewer messages than consumer processes
-            msgs = {
-                key: json.dumps(
-                    {
-                        "type": "END",
-                        "petition_id": petition_id,
-                        "processed_records": self._to_forward[petition_id].get(key, 0),
-                        "sequence": sequence,
-                    }
-                )
-                for key in self._output_queue._routing_keys()
-            }
-        self._check_and_handle_petition_finish(petition_id)
-
-    def _check_and_handle_petition_finish(self, petition_id: int):
         meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
         if self._ready_to_send_end(meta_data, self._previous_processes_amount):
             # TODO: This could fails with fewer messages than consumer processes
@@ -141,8 +122,8 @@ class Joiner():
                     {
                         "type": "END",
                         "petition_id": petition_id,
-                        "processed_records": self._to_forward[petition_id].get(key, 0),
-                        "sequence": meta_data.to_forward.get(key, 0),
+                        "processed_records": meta_data.to_forward.get(key, 0),
+                        "sequence": sequence,
                     }
                 )
                 for key in self._output_queue._routing_keys()
