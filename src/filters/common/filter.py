@@ -59,6 +59,7 @@ class Filter:
                 "petition_id": data["petition_id"],
                 "processed_records": meta_data.to_forward.get(key, 0),
                 "type": "END",
+                "sequence": data["sequence"],
         }) for key in keys}
     
     def _send_end_messages(self, data, meta_data):
@@ -141,7 +142,12 @@ class Filter:
         for msg in data[elements_key]:
             key = self._sharding_fn(msg["name"], base_topic)
             if key not in output:
-                output[key] = {"petition_id": data["petition_id"], elements_key: [], "type": base_topic}
+                output[key] = {
+                    "petition_id": data["petition_id"],
+                    elements_key: [],
+                    "type": base_topic,
+                    "sequence": data["sequence"],
+                }
             output[key][elements_key].append(msg)
         for key, value in output.items():
             try:
