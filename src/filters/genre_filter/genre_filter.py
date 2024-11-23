@@ -12,6 +12,11 @@ class GenreFilter(Filter):
             if data.get("type") == "genre_games" or "check_year" in data
             else data["petition_id"]
         )
+    
+    def _previous_processes(self, data):
+        return (
+            1 if "check_year" in data else self._previous_processes_amount
+        )
 
     def _init_communication(self, config):
         self.input_source = SuscriberExchange(
@@ -51,6 +56,7 @@ class GenreFilter(Filter):
         )
         if len(data["games"]):
             data["type"] = "indie_games"
+            data["check_year"] = True
             self._output_message(data, "indie")
 
     def _send_indie_shooter_message(self, data):

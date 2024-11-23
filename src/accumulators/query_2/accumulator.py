@@ -38,9 +38,7 @@ class TopReviewsAccumulator(BaseAccumulator):
         self.output_queue.send_message(msg)
         self._log(f"Finished processing petition {petition_id}")
         self._storage.empty_key(petition_id)
-        self._ends_received.pop(petition_id)
-        self._expected.pop(petition_id)
-        self._processed.pop(petition_id)
+        self._meta_data_storage.clear_petition(petition_id)
         self.top10_games.pop(petition_id)
 
 
@@ -56,4 +54,4 @@ class TopReviewsAccumulator(BaseAccumulator):
         top_10 = self.top10_games[petition_id]
         # TODO : careful with duplicated games
         self.top10_games[petition_id] = heapq.nlargest(10, actual_games + top_10, lambda x: x["average_playtime"])
-        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self._meta_data_storage.increase_processed(petition_id)

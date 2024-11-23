@@ -6,6 +6,7 @@ import logging
 from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from config import Query1Config
 from storage.platforms import PlatformsStorage
+from common.storage.meta_data_storage import MetaDataStorage
 from pathlib import Path
 
 QUERY_NAME = "Query1 - Platforms"
@@ -23,12 +24,12 @@ class Run:
             sharding_fn=lambda x: str(json.loads(x)["petition_id"]),
         )
         self._run = True
+        self._pre_amount = config.pre_amount
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._storage = PlatformsStorage(Path("/"))
-        self._received_ends = defaultdict(int)
         self._expected_ends = config.pre_amount
-        self._expected = defaultdict(int)
-        self._processed = defaultdict(int)
+        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
+
 
     def __handle_sigterm(self, signum, frame):
         self.input_source.close()
@@ -36,13 +37,10 @@ class Run:
         self._run = False
 
     def __check_finished(self, petition_id):
-        if self._received_ends[petition_id] < self._expected_ends:
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
+        if meta_data.ends_received < self._pre_amount:
             return False
-        expected = self._expected.get(petition_id, None)
-        processed = self._processed.get(petition_id, 0)
-        if expected is None:
-            return False
-        return processed >= expected
+        return meta_data.processed >= meta_data.to_process
 
 
     def __handle_finish(self, petition_id):
@@ -58,15 +56,12 @@ class Run:
             self.output_queue.send_message(json.dumps(data))
             logging.info("Finished processing petition %s", petition_id)
             self._storage.clear(petition_id)
-            self._received_ends.pop(petition_id)
-            self._expected.pop(petition_id)
-            self._processed.pop(petition_id)
+            self._meta_data_storage.clear_petition(petition_id)
+
 
     def _handle_end_message(self, data):
         petition_id = data["petition_id"]
-        self._received_ends[petition_id] += 1
-        self._expected[petition_id] += data["processed_records"]
-        logging.info(f"[DEBUG] {petition_id} [{data}]: {self._received_ends[petition_id]} - {self._expected[petition_id]} - {self._processed[petition_id]}")
+        self._meta_data_storage.update_with_end_information(petition_id, data["processed_records"])
         self.__handle_finish(petition_id)
 
     def _process_data(self, data):
@@ -85,7 +80,7 @@ class Run:
                         if data.get('type') == 'END':
                             self._handle_end_message(data)
                         else:
-                            self._processed[data['petition_id']] += 1
+                            self._meta_data_storage.increase_processed(data['petition_id'])
                             self._process_data(data)
                     except Exception as e:
                         logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
