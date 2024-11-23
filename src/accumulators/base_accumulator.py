@@ -16,6 +16,7 @@ class BaseAccumulator:
             post_amount: int,
     ):
         self._init_communication(node_id, post_amount)
+        self.node_id = node_id
         self._run = True
         self._pre_amount = pre_amount
         self._storage = GameStorage(Path("/data"))
@@ -49,19 +50,23 @@ class BaseAccumulator:
         if not finished:
             return
         games = self._storage.get_games(petition_id)
+        sequence = 1
         for game in games:
             data = {
                 "petition_id": petition_id,
                 "type": self.output_type,
                 "data": game.dict(),
+                "sequence": f"{self.node_id}-{sequence}",
             }
             key = self.output_queue.send_message(json.dumps(data))
             self._meta_data_storage.increase_to_forward(petition_id, key)
+            sequence += 1
         meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
         msg = json.dumps({
             "petition_id": petition_id,
             "processed_records": meta_data.to_forward.get(key, 0),
-            "type": "END"
+            "type": "END",
+            "sequence": f"{self.node_id}-{sequence}",
         })
         self.output_queue.send_message(msg)
         logging.info("Finished processing petition %s", petition_id)
