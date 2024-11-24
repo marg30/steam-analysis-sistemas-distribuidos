@@ -147,18 +147,12 @@ class EnglishNegativeReviewsAccumulator:
             self._meta_data_storage.update_with_end_information(petition_id, to_process=msg_dict["processed_records"])
         self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.METADATA_STORED)
         self._meta_data_storage.store()
-        if random.random() < 0.02:
-            logging.info(f"Randomly failing petition {petition_id} and sequence {sequence}")
-            sys.exit(137)
 
         # Step 2: Save reviews (all with last modified by)
         if not is_end:
             self._increase_reviews(petition_id, msg_dict["reviews"], msg_dict["sequence"])
             self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.RESULTS_STORED)
             self._meta_data_storage.store()
-        if random.random() < 0.02:
-            logging.info(f"Randomly failing petition {petition_id} and sequence {sequence}")
-            sys.exit(137)
 
         # Step 3: Send if necessary and check if petition is finished
         if not is_end:
@@ -167,9 +161,6 @@ class EnglishNegativeReviewsAccumulator:
         self.__handle_finish(petition_id)
         self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.FINISHED)
         self._meta_data_storage.store()
-        if random.random() < 0.02:
-            logging.info(f"Randomly failing petition {petition_id} and sequence {sequence}")
-            sys.exit(137)
 
     def __call__(self):
         """Start processing messages from the input queue."""
