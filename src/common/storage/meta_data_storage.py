@@ -10,9 +10,19 @@ except ImportError as e:
     from src.common.storage.sharding import Storageable
 import math
 
-class ProcessState(Enum):
+class ProcessState(int, Enum):
     """Enum to represent the state of a petition."""
     NOT_STARTED = 0
+    METADATA_STORED = 1
+    RESULTS_STORED = 2
+    FINISHED = 3
+
+    def __eq__(self, other):
+        if isinstance(other, int):
+            return self.value == other
+        if not isinstance(other, ProcessState):
+            return False
+        return self.value == other.value
 
 
 @dataclass
@@ -117,6 +127,10 @@ class MetaDataStorage:
         """Increment the processed count for a specific petition ID."""
         self.update_meta_data(petition_id, processed=1)
 
+    def decrease_processed(self, petition_id: int):
+        """Decrement the processed count for a specific petition ID."""
+        self.update_meta_data(petition_id, processed=-1)
+
     def clear_petition(self, petition_id: int):
         """Remove metadata for a specific petition ID."""
         if petition_id in self.meta_data.petitions:
@@ -133,4 +147,8 @@ class MetaDataStorage:
         petition_md.msg_statuses[sequence] = status
 
     def get_status(self, petition_id, sequence):
-        return self.get_meta_data_for_petition(petition_id).msg_statuses.get(sequence, ProcessState.NOT_STARTED)
+        try:
+            return self.get_meta_data_for_petition(petition_id).msg_statuses[sequence]
+        except KeyError:
+            logging.info(f"Status not found for petition {petition_id} and sequence {sequence}")
+            return ProcessState.NOT_STARTED
