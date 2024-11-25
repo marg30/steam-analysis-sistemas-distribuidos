@@ -1,6 +1,7 @@
 """Module that contains the joiner process"""
 from collections import defaultdict
 import logging
+from pathlib import Path
 import math
 import json
 from multiprocessing import Pipe
@@ -10,7 +11,7 @@ from src.mom.mom_exchange import SuscriberExchange
 from src.joiner.models import GameInfo, Review, JoinedData, End
 from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
 from src.joiner.parser import InputMessageParser
-
+from src.common.storage.meta_data_storage import MetaDataStorage
 
 class Joiner():
     """Class that represents the process that joins games and reviews"""
@@ -34,15 +35,12 @@ class Joiner():
             output_name,
             {"genre": post_amount},
         )
+        logging.info(f"STORAGE PATH {data_dir}")
         self._storage = GameStorage(data_dir)
         self.pipe = pipe
 
-        # END handle related variables
-        self._processed = defaultdict(int)
+        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
         self._previous_processes_amount = pre_amount
-        self._to_process = defaultdict(lambda: math.inf)
-        self._to_forward = defaultdict(dict)
-        self._ends_received = defaultdict(int)
         self._ends_sent = set()
         self._handlers = {
             "GAMES": self._handle_game,
@@ -82,18 +80,17 @@ class Joiner():
         self._handlers[msg_type](msg)
 
     def _handle_game(self, games_msg: dict):
-        self._processed[games_msg["petition_id"]] += 1
+        self._meta_data_storage.increase_processed(games_msg["petition_id"])
         for game in games_msg["games"]:
             self._storage.save_game(games_msg["petition_id"], game)
 
     def _handle_end(self, end: End):
-        self._to_process[end["petition_id"]] = end["processed_records"]
-        self._ends_received[end["petition_id"]] += 1
+        self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
         self._check_and_handle_petition_finish(end["petition_id"])
 
     def _handle_review(self, reviews_msg: dict):
         petition_id = reviews_msg["petition_id"]
-        self._processed[petition_id] += 1
+        self._meta_data_storage.increase_processed(petition_id)
         joined_reviews = []
         game_ids = set(map(lambda x: x["app_id"], reviews_msg["reviews"]))
         games_info = {
@@ -112,23 +109,23 @@ class Joiner():
                 "reviews": joined_reviews
             }
         ))
-        processed = self._to_forward[petition_id].get(key, 0) + 1
-        self._to_forward[petition_id][key] = processed
+        self._meta_data_storage.increase_to_forward(petition_id, key)
         self._check_and_handle_petition_finish(petition_id)
 
     def _check_and_handle_petition_finish(self, petition_id: int):
-        if (
-            self._ends_received[petition_id] == self._previous_processes_amount
-            and self._to_process[petition_id] == self._processed[petition_id]
-        ):
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
+        if self._ready_to_send_end(meta_data, self._previous_processes_amount):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps(End(petition_id, self._to_forward[petition_id].get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
+            msgs = {key: json.dumps(End(petition_id, meta_data.to_forward.get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
-            logging.info(f"[{petition_id}] Total records: {self._processed[petition_id]} - ends sent: {self._ends_sent}")
+            logging.info(f"[{petition_id}] Total records: {meta_data.processed} - ends sent: {self._ends_sent}")
             self._storage.clear(petition_id)
-            self._processed.pop(petition_id)
-            self._ends_received.pop(petition_id)
-            self._to_process.pop(petition_id)
-            self._to_forward.pop(petition_id)
+            self._meta_data_storage.clear_petition(petition_id)
             self._ends_sent.remove(petition_id) # TODO: this is strange he
+
+    def _ready_to_send_end(self, meta_data, previous_processes):
+        return (
+            meta_data.ends_received == previous_processes
+            and meta_data.to_process == meta_data.processed
+        )

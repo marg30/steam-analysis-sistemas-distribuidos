@@ -88,6 +88,8 @@ BASE_JOINER = """
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+    - ./meta_data/joiner{id}:/meta_data
+    - ./data/joiner{id}:/data
 """
 
 BASE_FILTER = """
@@ -99,6 +101,7 @@ BASE_FILTER = """
     - testing_net
     volumes:
     - ./src/filters/{filter_name}/config.ini:/config.ini
+    - ./meta_data/{name}:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy

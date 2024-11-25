@@ -4,6 +4,8 @@ import logging
 from collections import defaultdict
 from pathlib import Path
 from storage.game_storage import GameStorage
+from common.storage.meta_data_storage import MetaDataStorage
+from math import inf
 
 class BaseAccumulator:
 
@@ -16,10 +18,8 @@ class BaseAccumulator:
         self._init_communication(node_id, post_amount)
         self._run = True
         self._pre_amount = pre_amount
-        self._ends_received = defaultdict(int)
         self._storage = GameStorage(Path("/data"))
-        self._expected = defaultdict(int)
-        self._processed = defaultdict(int)
+        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def _init_communication(self, node_id, pre_amount, post_amount):
@@ -38,13 +38,10 @@ class BaseAccumulator:
         self._run = False
 
     def _check_finished(self, petition_id):
-        if self._ends_received[petition_id] < self._pre_amount:
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
+        if meta_data.ends_received < self._pre_amount:
             return False
-        expected = self._expected.get(petition_id, None)
-        processed = self._processed.get(petition_id, 0)
-        if expected is None:
-            return False
-        return processed >= expected
+        return meta_data.processed >= meta_data.to_process
 
 
     def _handle_finish(self, petition_id):
@@ -52,30 +49,27 @@ class BaseAccumulator:
         if not finished:
             return
         games = self._storage.get_games(petition_id)
-        to_forward = 0
         for game in games:
             data = {
                 "petition_id": petition_id,
                 "type": self.output_type,
                 "data": game.dict(),
             }
-            self.output_queue.send_message(json.dumps(data))
-            to_forward += 1
+            key = self.output_queue.send_message(json.dumps(data))
+            self._meta_data_storage.increase_to_forward(petition_id, key)
+        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
         msg = json.dumps({
             "petition_id": petition_id,
-            "processed_records": to_forward,
+            "processed_records": meta_data.to_forward.get(key, 0),
             "type": "END"
         })
         self.output_queue.send_message(msg)
         logging.info("Finished processing petition %s", petition_id)
         self._storage.empty_key(petition_id)
-        self._ends_received.pop(petition_id)
-        self._expected.pop(petition_id)
-        self._processed.pop(petition_id)
+        self._meta_data_storage.clear_petition(petition_id)
 
     def _handle_end(self, petition_id, n):
-        self._expected[petition_id] += n
-        self._ends_received[petition_id] += 1
+        self._meta_data_storage.update_with_end_information(petition_id, n)
         self._handle_finish(petition_id)
 
     def _handle(self, msg_dict):
@@ -96,7 +90,7 @@ class BaseAccumulator:
                 {"petition_id": petition_id, "app_id": app_id, "app_name": app_name},
                 value_to_add=value_to_add,
             )
-        self._processed[petition_id] = self._processed.get(petition_id, 0) + 1
+        self._meta_data_storage.increase_processed(petition_id)
 
     def __call__(self):
         """Start processing messages from the input queue."""
