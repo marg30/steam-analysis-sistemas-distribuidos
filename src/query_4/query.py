@@ -98,6 +98,7 @@ class EnglishNegativeReviewsAccumulator:
                         break
                     try:
                         msg_dict = json.loads(msg)
+                        logging.info(f"[Petition {msg_dict['petition_id']}] Sequence {msg_dict.get('sequence', 'N/A')}")
                         self.__handle(msg_dict)
                     except Exception as e:
                         logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)

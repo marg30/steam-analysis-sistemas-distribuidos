@@ -66,6 +66,7 @@ class Run:
 
     def _process_data(self, data):
         petition_id = str(data.pop("petition_id"))
+        sequence = data.pop("sequence")
         self._storage.bump_platforms(petition_id, data)
         self.__handle_finish(petition_id)
 
@@ -77,6 +78,7 @@ class Run:
                         continue
                     try:
                         data = json.loads(msg)
+                        logging.info(f"[Petition {data['petition_id']}] Sequence {data.get('sequence', 'N/A')}")
                         if data.get('type') == 'END':
                             self._handle_end_message(data)
                         else:

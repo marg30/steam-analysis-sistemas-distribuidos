@@ -27,13 +27,15 @@ class TopReviewsAccumulator(BaseAccumulator):
         data = {
             "petition_id": petition_id,
             "type": self.output_type,
-            "data": self.top10_games[petition_id]
+            "data": self.top10_games[petition_id],
+            "sequence": f"{self.node_id}-1",
         }
         self.output_queue.send_message(json.dumps(data))
         msg = json.dumps({
             "petition_id": petition_id,
             "processed_records": 1,
-            "type": "END"
+            "type": "END",
+            "sequence": f"{self.node_id}-2",
         })
         self.output_queue.send_message(msg)
         self._log(f"Finished processing petition {petition_id}")

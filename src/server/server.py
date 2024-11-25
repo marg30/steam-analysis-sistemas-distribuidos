@@ -45,6 +45,7 @@ class Server:
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._processes = []
         self._shutdown_flag = Manager().Value('i', 0)
+        self._current_sequence = Manager().dict()
         self._handlers = {
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
@@ -115,19 +116,21 @@ class Server:
             "petition_id": self._petition_id,
             "type": "games",
             "games": list(map(joiner_game, filtered_games)),
+            "sequence": self._current_sequence[self._petition_id],
         }
         joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
         self._processed[joiner_key] += 1
 
         # To filters
         # Platform
-        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)),}
+        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
         platform_key = self.platform_exchange.send_message(json.dumps(msg))
         self._platform_forward[platform_key] += 1
         # Genre
-        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)),}
+        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
         genre_key = self.genre_exchange.send_message(json.dumps(msg))
         self._genre_forward[genre_key] += 1
+        self._current_sequence[self._petition_id] += 1
 
 
     def __notify_games_end(self):
@@ -141,6 +144,7 @@ class Server:
                     "petition_id":self._petition_id,
                     "processed_records":processed[key],
                     "type":"END",
+                    "sequence":self._current_sequence[self._petition_id],
                 } for key in exchange._routing_keys()}
             for key in msgs.keys():
                 end_msg = msgs[key]
@@ -148,6 +152,7 @@ class Server:
                     end_msg["check_year"] = True
                 msgs[key] = json.dumps(end_msg)
             exchange.send_messages(msgs)
+        self._current_sequence[self._petition_id] += 1
         self._finished_games = True
 
     def __handle_reviews_batch(self, reviews_batch):
@@ -158,8 +163,10 @@ class Server:
             "petition_id": self._petition_id,
             "type": "reviews",
             "reviews": list(map(joiner_review, filtered_reviews)),
+            "sequence": self._current_sequence[self._petition_id],
         }
         key = self.joiner_exchange.send_message(json.dumps(msg))
+        self._current_sequence[self._petition_id] += 1
         self._processed[key] += 1
 
     def __handle_end(self, _):
@@ -170,10 +177,12 @@ class Server:
                 json.dumps({
                     "petition_id": self._petition_id,
                     "type": "end",
-                    "processed_records": processed
+                    "processed_records": processed,
+                    "sequence": self._current_sequence[self._petition_id],
                 }),
                 routing_key=str(i),
             )
+        self._current_sequence[self._petition_id] += 1
         self._send_finished = True
 
     def __handle_batch_chunk(
@@ -271,6 +280,7 @@ class Server:
             routing_keys=[str(self._petition_id)],
             queue_name=f"results_{self._petition_id}",
         )
+        self._current_sequence[self._petition_id] = 1
         try:
             client_sock.settimeout(2.0)
             while not self._shutdown_flag.value and not self._send_finished:

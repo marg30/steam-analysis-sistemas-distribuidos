@@ -79,7 +79,7 @@ class Joiner():
 
     def _handle_end(self, end: End):
         self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
-        self._check_and_handle_petition_finish(end["petition_id"])
+        self._check_and_handle_petition_finish(end["petition_id"], end["sequence"])
 
     def _handle_review(self, reviews_msg: dict):
         petition_id = reviews_msg["petition_id"]
@@ -99,17 +99,28 @@ class Joiner():
             {
                 "petition_id": petition_id,
                 "type": "joiner_reviews",
-                "reviews": joined_reviews
+                "reviews": joined_reviews,
+                "sequence": reviews_msg["sequence"],
             }
         ))
         self._meta_data_storage.increase_to_forward(petition_id, key)
-        self._check_and_handle_petition_finish(petition_id)
+        self._check_and_handle_petition_finish(petition_id, reviews_msg["sequence"])
 
-    def _check_and_handle_petition_finish(self, petition_id: int):
+    def _check_and_handle_petition_finish(self, petition_id: int, sequence: int):
         meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
         if self._ready_to_send_end(meta_data, self._previous_processes_amount):
             # TODO: This could fails with fewer messages than consumer processes
-            msgs = {key: json.dumps(End(petition_id, meta_data.to_forward.get(key, 0)).dict()) for key in self._output_queue._routing_keys()}
+            msgs = {
+                key: json.dumps(
+                    {
+                        "type": "END",
+                        "petition_id": petition_id,
+                        "processed_records": meta_data.to_forward.get(key, 0),
+                        "sequence": sequence,
+                    }
+                )
+                for key in self._output_queue._routing_keys()
+            }
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {meta_data.processed} - ends sent: {self._ends_sent}")
