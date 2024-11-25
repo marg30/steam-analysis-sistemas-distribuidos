@@ -1,9 +1,10 @@
 """Module containing logic to parse input data"""
-from typing import Any
 import csv
-import sys
 import logging
-from src.joiner.utils.model_factory import ModelFactory, InputMessageTypes
+import sys
+
+from joiner.utils.model_factory import ModelFactory, InputMessageTypes
+from typing import Any
 
 csv.field_size_limit(sys.maxsize)
 

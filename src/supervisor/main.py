@@ -9,6 +9,7 @@ def main():
     config = SupervisorConfig("config.ini")
     logging.basicConfig(level=config.logging_level)
     Node(
+        config.node_name,
         Run,
         config=config
     ).run()

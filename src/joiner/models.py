@@ -2,7 +2,7 @@
 from enum import Enum
 from dataclasses import dataclass, asdict
 from typing import List
-from src.common.storage.sharding import Storageable
+from common.storage.sharding import Storageable
 
 class SpecialCharset(Enum):
     FIELD_RECORD_SEPARATOR = b'\x1e'

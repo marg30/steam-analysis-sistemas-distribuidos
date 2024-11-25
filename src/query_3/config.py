@@ -6,6 +6,7 @@ OUTPUT_QUEUE_KEY="OUTPUT_QUEUE"
 TOP_NUMBER_KEY="TOP_NUMBER"
 PRE_AMOUNT_KEY="PRE_AMOUNT"
 NODE_ID_KEY="NODE_ID"
+NODE_NAME_KEY="NODE_NAME"
 
 class Query3Config(BaseConfig):
 
@@ -15,4 +16,5 @@ class Query3Config(BaseConfig):
         self.output_queue = self.read(OUTPUT_QUEUE_KEY)
         self.pre_amount = int(self.read(PRE_AMOUNT_KEY))
         self.node_id = int(self.read(NODE_ID_KEY))
+        self.node_name = self.read(NODE_NAME_KEY)
         self.top_number = int(self.read(TOP_NUMBER_KEY))

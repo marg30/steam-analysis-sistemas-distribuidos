@@ -69,7 +69,7 @@ class Run:
         self._storage.bump_platforms(petition_id, data)
         self.__handle_finish(petition_id)
 
-    def __call__(self):
+    def run(self):
         while self._run:
             try:
                 with self.input_source.next() as msg:

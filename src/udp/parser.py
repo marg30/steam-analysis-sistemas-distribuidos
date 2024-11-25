@@ -11,4 +11,4 @@ class Parser:
     @classmethod
     def decode(cls, msg: bytes) -> dict:
         """Decodes a base64-encoded byte string back into a dictionary."""
-        return json.loads(json.loads(base64.b64decode(msg).decode()))
+        return json.loads(base64.b64decode(msg).decode())

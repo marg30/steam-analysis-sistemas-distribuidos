@@ -1,17 +1,13 @@
 """Module that contains the joiner process"""
-from collections import defaultdict
 import logging
 from pathlib import Path
-import math
 import json
-from multiprocessing import Pipe
 
-from src.mom.uniform_exchange import PublisherUniformExchange
-from src.mom.mom_exchange import SuscriberExchange
-from src.joiner.models import GameInfo, Review, JoinedData, End
-from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
-from src.joiner.parser import InputMessageParser
-from src.common.storage.meta_data_storage import MetaDataStorage
+from mom.uniform_exchange import PublisherUniformExchange
+from mom.mom_exchange import SuscriberExchange
+from joiner.models import JoinedData, End
+from joiner.storage.game_storage import GameStorage, GameStorageKeys
+from common.storage.meta_data_storage import MetaDataStorage
 
 class Joiner():
     """Class that represents the process that joins games and reviews"""
@@ -23,7 +19,6 @@ class Joiner():
         data_dir: str,
         pre_amount: int,
         post_amount: int,
-        pipe: Pipe, # type: ignore
     ):
         self._run = True
         self._input_queue = SuscriberExchange(
@@ -37,7 +32,6 @@ class Joiner():
         )
         logging.info(f"STORAGE PATH {data_dir}")
         self._storage = GameStorage(data_dir)
-        self.pipe = pipe
 
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
         self._previous_processes_amount = pre_amount
@@ -56,7 +50,6 @@ class Joiner():
         """Cleanup resources and connections."""
         self._input_queue.close()
         self._output_queue.close()
-        self.pipe.close()
 
     def run(self):
         """Main loop of the joiner"""

@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 
-from config import ServerConfig
-from server import Server
 import logging
+
+from config import ServerConfig
+from node.node import Node
+from server import Server
 
 def main():
     config = ServerConfig("config.ini")
@@ -11,8 +13,11 @@ def main():
         level=config.logging_level,
         datefmt='%Y-%m-%d %H:%M:%S',
     )
-    server = Server(config)
-    server.run()
+    Node(
+        config.node_name,
+        Server,
+        config=config
+    ).run()
 
 if __name__ == "__main__":
     main()
