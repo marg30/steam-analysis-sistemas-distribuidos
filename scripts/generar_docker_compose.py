@@ -36,6 +36,7 @@ BASE_SERVER = """
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
+    - NODE_NAME=server
     {env_vars}
     image: server:latest
     networks:
@@ -57,6 +58,7 @@ BASE_CLIENT = """
     entrypoint: python3 /main.py
     environment:
     - PYTHONUNBUFFERED=1
+    - NODE_NAME=client{id}
 {env_vars}
     networks:
     - testing_net
@@ -72,9 +74,10 @@ BASE_JOINER = """
   joiner{id}:
     container_name: joiner{id}
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 -m joiner.main
     environment:
       - PYTHONUNBUFFERED=1
+      - NODE_NAME=joiner{id}
       - ROUTING_KEY={id}
       - OUTPUT_QUEUE=genre_filter
       - MAX_WORKERS=4
@@ -107,6 +110,7 @@ BASE_FILTER = """
         condition: service_healthy
     environment:
     - NODE_ID={id}
+    - NODE_NAME={name}
     - PRE_AMOUNT={pre_amount}
 """
 
@@ -132,6 +136,7 @@ BASE_QUERY = """
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID={id}
+      - NODE_NAME={name}
       - PRE_AMOUNT={pre}
     entrypoint: python3 /main.py
     networks:
@@ -151,6 +156,7 @@ BASE_ACCUMULATOR = """
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID={id}
+      - NODE_NAME={name}
       - PRE_AMOUNT={pre}
       - POST_AMOUNT={post}
       - ACCUMULATOR_TYPE={type}
@@ -177,6 +183,7 @@ BASE_SUPERVISOR = """
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_ID={id}
+      - NODE_NAME={name}
       - NODES_TO_CHECK={nodes_to_check}
 """
 
@@ -326,6 +333,7 @@ def generate_docker_compose(config: dict):
               pre=pre_dependency
           )
     services_to_monitor = re.findall(SERVICES_TO_MONITOR_REGEX, base, re.MULTILINE)
+    services_to_monitor += [f"supervisor_{i}" for i in range(1, int(config["general_config"]["supervisors_amount"])+1)]
     for i in range(1, int(config["general_config"]["supervisors_amount"])+1):
       base += BASE_SUPERVISOR.format(
           id=i,

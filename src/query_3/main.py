@@ -1,8 +1,10 @@
 """Main module for joiner package."""
 import logging
 import json
-from mom.mom_exchange import SuscriberExchange, PublisherExchange
+
 from config import Query3Config
+from mom.mom_exchange import SuscriberExchange, PublisherExchange
+from node.node import Node
 from query import TopReviewsAccumulator
 
 def main():
@@ -18,12 +20,14 @@ def main():
         config.output_queue,
         sharding_fn=lambda x: json.loads(x)["petition_id"],
     )
-    TopReviewsAccumulator(
+    Node(
+        config.node_name,
+        TopReviewsAccumulator,
         input_source,
         output_mom,
         top_number=config.top_number,
         pre_amount=config.pre_amount,
-    )()
+    ).run()
 
 if __name__ == "__main__":
     main()

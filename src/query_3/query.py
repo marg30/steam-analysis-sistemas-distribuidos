@@ -71,7 +71,7 @@ class TopReviewsAccumulator:
         self._storage.save_game_data(petition_id, msg_dict["data"])
         self._meta_data_storage.increase_processed(petition_id)
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Top Reviews Accumulator...")
         while self._run:

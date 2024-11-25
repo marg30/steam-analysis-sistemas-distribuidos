@@ -4,6 +4,7 @@ LOGGING_LEVEL_KEY="LOGGING_LEVEL"
 OUTPUT_QUEUE_KEY="OUTPUT_QUEUE"
 PRE_AMOUNT_KEY="PRE_AMOUNT"
 NODE_ID_KEY="NODE_ID"
+NODE_NAME_KEY="NODE_NAME"
 
 class Query2Config(BaseConfig):
 
@@ -13,3 +14,4 @@ class Query2Config(BaseConfig):
         self.output_queue = self.read(OUTPUT_QUEUE_KEY)
         self.pre_amount = int(self.read(PRE_AMOUNT_KEY))
         self.node_id = self.read(NODE_ID_KEY)
+        self.node_name = self.read(NODE_NAME_KEY)

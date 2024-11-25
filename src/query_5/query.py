@@ -71,7 +71,7 @@ class PercentileReviewsAccumulator:
         self._meta_data_storage.increase_processed(petition_id)
         self.__handle_finish(petition_id)
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Negative Shooters 90 Percentile Accumulator...")
         while self._run:

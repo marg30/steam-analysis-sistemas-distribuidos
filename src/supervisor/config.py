@@ -4,7 +4,7 @@ LOGGING_LEVEL_KEY = "LOGGING_LEVEL"
 NODES_TO_CHECK_KEY = "NODES_TO_CHECK"
 NODE_ID_KEY = "NODE_ID"
 TIME_BETWEEN_STATUS_KEY = "TIME_BETWEEN_STATUS"
-
+NODE_NAME_KEY = "NODE_NAME"
 
 class SupervisorConfig(BaseConfig):
 
@@ -14,3 +14,4 @@ class SupervisorConfig(BaseConfig):
         self.nodes_to_check = self.read(NODES_TO_CHECK_KEY).split(",")
         self.node_id = int(self.read(NODE_ID_KEY))
         self.time_between_status = int(self.read(TIME_BETWEEN_STATUS_KEY))
+        self.node_name = self.read(NODE_NAME_KEY)

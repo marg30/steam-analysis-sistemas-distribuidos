@@ -1,8 +1,8 @@
 """Module to store and retrieve GameInfo objects"""
 from pathlib import Path
-from src.common.storage import Storage
-from src.common.storage.key import StorageKeys
-from src.model.storageable import StorageableDict
+from common.storage import Storage
+from common.storage.key import StorageKeys
+from model.storageable import StorageableDict
 
 class GameStorageKeys(StorageKeys):
     """Class to represent the keys of the GameStorage"""

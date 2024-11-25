@@ -1,12 +1,10 @@
 """Module containing logic to store and retrieve GameInfo objects"""
 from pathlib import Path
 from typing import Callable, List
-try:
-    from common.storage.sharding import ShardManager, Storageable
-    from common.storage.key import StorageKeys
-except ImportError as e:
-    from src.common.storage.sharding import ShardManager, Storageable
-    from src.common.storage.key import StorageKeys
+
+from common.storage.sharding import ShardManager, Storageable
+from common.storage.key import StorageKeys
+
 
 class Storage:
     """Object to store and retrieve objects to/from a storage"""
