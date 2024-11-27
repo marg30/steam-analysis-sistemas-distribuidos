@@ -115,8 +115,9 @@ class Server:
 
     def __handle_annouce(self, msg: list):
         previous_petition_id = self._petition_id
-        if msg[-1] >= 0:
-            self._petition_id = msg[-1]
+        msg_petition_id = msg[-1]
+        if msg_petition_id >= 0:
+            self._petition_id = msg_petition_id
         logging.info(f"[{previous_petition_id} -> {self._petition_id}] - Sending AnnounceAck")
         Protocol.send(
             self._client_sock,
