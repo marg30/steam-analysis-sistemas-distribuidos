@@ -19,10 +19,10 @@ from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
-import random
 
 
 csv.field_size_limit(sys.maxsize)
+
 
 class OutputMessageTypes(enum.Enum):
     GAME = 0
