@@ -11,6 +11,7 @@ from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChun
 from protocol.serialization.types import MessageTypes
 from protocol.serialization.new_request import NewRequestMessage
 from protocol.serialization.thank_you import ThankYouMessage
+from protocol.serialization.announcement import AnnounceMessage
 from user_input import csv_chunk_generator
 
 RESULTS = [
@@ -29,10 +30,29 @@ class Client:
         self._shutdown_flag = False
         self._results = defaultdict(list)
         self._expected_results = RESULTS.copy()
+        self._petition_id = None
         signal.signal(
             signalnum=signal.SIGTERM,
             handler=self.__handle_sigterm
         )
+
+    def _announce(self):
+        self._sock.settimeout(2.0)
+        while not self._shutdown_flag:
+            if self._petition_id is None:
+                Protocol.send(self._sock, AnnounceMessage.encode())
+            else:
+                Protocol.send(self._sock, AnnounceMessage.encode(petition_id=self._petition_id))
+            logging.info(f"Announced and waiting for response")
+            try:
+                msg = Protocol.recv(self._sock)
+                code = Protocol.code(msg)
+                if code != MessageTypes.AnnounceAck.value:
+                    continue
+                self._petition_id = msg[2]
+                break
+            except socket.timeout:
+                continue
 
     def _send_games(self):
         games_chunk = csv_chunk_generator(
@@ -97,6 +117,7 @@ class Client:
 
     def send_files_and_wait_result(self):
         start_time = time.time()
+        self._announce()
         self._send_games()
         self._send_review()
         self._send_end()

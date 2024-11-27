@@ -15,10 +15,12 @@ from mom.mom_exchange import PublisherExchange, SuscriberExchange
 from mom.uniform_exchange import PublisherUniformExchange
 
 from config import ServerConfig
+from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
 import random
+
 
 csv.field_size_limit(sys.maxsize)
 
@@ -47,6 +49,7 @@ class Server:
         self._shutdown_flag = Manager().Value('i', 0)
         self._current_sequence = Manager().dict()
         self._handlers = {
+            MessageTypes.Announce.value: self.__handle_annouce,
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
             MessageTypes.ReviewsChunk.value: self.__handle_reviews_chunk,
             MessageTypes.End.value: self.__handle_end,
@@ -54,6 +57,7 @@ class Server:
             MessageTypes.ThankYou.value: self.__close
         }
         self._petition_id = 0
+        self._client_sock = None
         self._finished_games = False
         self._send_finished = False
         self._await_client = True
@@ -108,6 +112,16 @@ class Server:
                 if not self._run:
                     break
                 raise
+
+    def __handle_annouce(self, msg: list):
+        previous_petition_id = self._petition_id
+        if msg[-1] >= 0:
+            self._petition_id = msg[-1]
+        logging.info(f"[{previous_petition_id} -> {self._petition_id}] - Sending AnnounceAck")
+        Protocol.send(
+            self._client_sock,
+            AnnounceAckMessage().encode(petition_id=self._petition_id)
+        )
 
     def __handle_games_batch(self, games_batch):
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
@@ -221,7 +235,7 @@ class Server:
     def __handle_message(self, msg: list):
         self._handlers[Protocol.code(msg)](msg)
     
-    def __poll_results(self, client_sock):
+    def __poll_results(self):
         logging.info(f"[{self._petition_id}] - Polling results")
         try:
             with self.results_exchange.next() as msg:
@@ -231,7 +245,7 @@ class Server:
                     result=json.loads(msg)
                     logging.info(f"[{self._petition_id}] - Sending: {result}")
                     Protocol.send(
-                        client_sock,
+                        self._client_sock,
                         ResultMessage().encode(result=result)
                     )
                     if result["end"]:
@@ -281,30 +295,31 @@ class Server:
             queue_name=f"results_{self._petition_id}",
         )
         self._current_sequence[self._petition_id] = 1
+        self._client_sock = client_sock
         try:
-            client_sock.settimeout(2.0)
+            self._client_sock.settimeout(2.0)
             while not self._shutdown_flag.value and not self._send_finished:
                 try:
-                    msg = Protocol.recv(client_sock)
+                    msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
             while not self._shutdown_flag.value and self._expected_results:
-                self.__poll_results(client_sock)
+                self.__poll_results()
             while not self._shutdown_flag.value and self._await_client and not self._client_closed:
                 try:
-                    msg = Protocol.recv(client_sock)
+                    msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
             while not self._shutdown_flag.value and not self._send_finished and not self._client_closed:
                 try:
-                    msg = Protocol.recv(client_sock)
+                    msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
             while not self._shutdown_flag.value and self._expected_results and not self._client_closed:
-                self.__poll_results(client_sock)
+                self.__poll_results()
         except OSError as e:
             logging.info(f'action: apuesta_almacenada | result: fail | error: {e}')
         except RuntimeError as e:
