@@ -1,7 +1,6 @@
 import json
 import signal
 import logging
-from collections import defaultdict
 from pathlib import Path
 from mom.mom_queue import MOMQueue
 from mom.mom_exchange import MOMExchange
@@ -63,14 +62,15 @@ class TopReviewsAccumulator:
     def __handle(self, msg_dict):
         """Process a game message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
-        sequence = str(msg_dict.pop("sequence"))
+        msg_dict.pop("sequence")
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
-            return
+        else:
+            # Update the game reviews in storage
+            self._storage.save_game_data(petition_id, msg_dict["data"])
+            self._meta_data_storage.increase_processed(petition_id)
 
-        # Update the game reviews in storage
-        self._storage.save_game_data(petition_id, msg_dict["data"])
-        self._meta_data_storage.increase_processed(petition_id)
+        self._meta_data_storage.store()
 
     def __call__(self):
         """Start processing messages from the input queue."""

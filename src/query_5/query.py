@@ -57,20 +57,21 @@ class PercentileReviewsAccumulator:
         self._storage.clear(petition_id)
         self._meta_data_storage.clear_petition(petition_id)
 
-    def __handle_end(self, petition_id, n):
-        self._meta_data_storage.update_with_end_information(petition_id, n)
-        self.__handle_finish(petition_id)
 
     def __handle(self, msg_dict):
         """Process a game playtime message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
-        sequence = str(msg_dict.pop("sequence"))
+        msg_dict.pop("sequence")
         if "type" in msg_dict and msg_dict["type"] == "END":
-            self.__handle_end(petition_id, msg_dict["processed_records"])
+            self._meta_data_storage.update_with_end_information(petition_id, msg_dict["processed_records"])
             return
-        self._storage.save_game_data(petition_id, msg_dict["data"])
-        self._meta_data_storage.increase_processed(petition_id)
+        else:
+            self._storage.save_game_data(petition_id, msg_dict["data"])
+            self._meta_data_storage.increase_processed(petition_id)
+
         self.__handle_finish(petition_id)
+        self._meta_data_storage.store()
+
 
     def __call__(self):
         """Start processing messages from the input queue."""
