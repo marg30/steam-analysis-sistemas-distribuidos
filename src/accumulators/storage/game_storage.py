@@ -10,6 +10,8 @@ class Game(Storageable):
     app_id: int
     app_name: str
     metric: int
+    last_modified_by: str = None
+    previous_modified_by: str = None
 
     dict = asdict
 
@@ -52,12 +54,19 @@ class GameStorage(Storage):
         """Retrieve the GamePlaytime objects for a specific petition_id."""
         return self.get_all_in_key(GameStorageKeys.from_petition_id(petition_id))
 
-    def increment_game_metric(self, data: dict, value_to_add: int):
+    def increment_game_metric(self, data: dict, value_to_add: int, last_modified_by: str):
         """Increment the metric for a specific game."""
         game = self.get_game(data)
         if not game:
             game = Game(app_id=data["app_id"], app_name=data["app_name"], metric=0)
         game.metric += value_to_add
+        game.previous_modified_by = game.last_modified_by
+        game.last_modified_by = last_modified_by
+        self.save(GameStorageKeys.from_raw_data(data), game)
+
+    def save_game(self, data: dict, game: Game, last_modified_by: str):
+        """Save a GamePlaytime object."""
+        game.last_modified_by = last_modified_by
         self.save(GameStorageKeys.from_raw_data(data), game)
 
     def empty_key(self, petition_id: int):

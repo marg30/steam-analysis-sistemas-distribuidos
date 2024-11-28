@@ -63,6 +63,7 @@ class TopReviewsAccumulator:
     def __handle(self, msg_dict):
         """Process a game message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
+        sequence = str(msg_dict.pop("sequence"))
         if "type" in msg_dict and msg_dict["type"] == "END":
             self.__handle_end(petition_id, msg_dict["processed_records"])
             return
