@@ -64,7 +64,6 @@ class PercentileReviewsAccumulator:
         msg_dict.pop("sequence")
         if "type" in msg_dict and msg_dict["type"] == "END":
             self._meta_data_storage.update_with_end_information(petition_id, msg_dict["processed_records"])
-            return
         else:
             self._storage.save_game_data(petition_id, msg_dict["data"])
             self._meta_data_storage.increase_processed(petition_id)
