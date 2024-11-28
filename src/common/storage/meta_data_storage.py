@@ -50,12 +50,16 @@ class MetaDataForPetition(Storageable):
 class MetaData(Storageable):
     """Data model to store meta data information."""
     petitions: dict = field(default_factory=dict)
+    to_clear: list = field(default_factory=list)
 
     dict = asdict
 
     def to_bytes(self) -> bytes:
         """Serialize the petitions dictionary to bytes."""
-        serialized = {k: v.dict() for k, v in self.petitions.items()}
+        serialized = {
+            "petitions": {k: v.dict() for k, v in self.petitions.items()},
+            "to_clear": self.to_clear,
+        }
         return json.dumps(serialized).encode()
 
     @staticmethod
@@ -65,9 +69,9 @@ class MetaData(Storageable):
             return MetaData()
         petitions_data = json.loads(data.decode())
         petitions = {
-            k: MetaDataForPetition(**v) for k, v in petitions_data.items()
+            k: MetaDataForPetition(**v) for k, v in petitions_data["petitions"].items()
         }
-        return MetaData(petitions=petitions)
+        return MetaData(petitions=petitions, to_clear=petitions_data["to_clear"])
 
 class MetaDataStorage:
     """Object to store and retrieve MetaData data"""
@@ -97,6 +101,10 @@ class MetaDataStorage:
     def get_meta_data_for_petition(self, petition_id: int) -> MetaDataForPetition:
         """Retrieve or create metadata for a given petition ID."""
         return self.meta_data.petitions.setdefault(petition_id, MetaDataForPetition())
+
+    def get_petitions_to_clear(self) -> list:
+        """Retrieve the list of petitions to clear."""
+        return self.meta_data.to_clear
 
     def update_meta_data(self, petition_id: int, **kwargs):
         """Update specific fields of metadata for a petition."""
@@ -136,6 +144,17 @@ class MetaDataStorage:
         if petition_id in self.meta_data.petitions:
             del self.meta_data.petitions[petition_id]
             logging.info(f"Cleared metadata for petition {petition_id}")
+
+    def add_to_clear(self, petition_id: int):
+        """Add a petition ID to the list of petitions to clear."""
+        self.meta_data.to_clear.append(petition_id)
+        logging.info(f"Added petition {petition_id} to the list of petitions to clear")
+
+    def rm_from_clear(self, petition_id: int):
+        """Remove a petition ID from the list of petitions to clear."""
+        if petition_id in self.meta_data.to_clear:
+            self.meta_data.to_clear.remove(petition_id)
+            logging.info(f"Removed petition {petition_id} from the list of petitions to clear")
 
     def store(self):
         """Store metadata to the storage file."""

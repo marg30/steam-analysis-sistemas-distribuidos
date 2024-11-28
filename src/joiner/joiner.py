@@ -8,10 +8,10 @@ from multiprocessing import Pipe
 
 from src.mom.uniform_exchange import PublisherUniformExchange
 from src.mom.mom_exchange import SuscriberExchange
-from src.joiner.models import GameInfo, Review, JoinedData, End
+from src.joiner.models import JoinedData, End
 from src.joiner.storage.game_storage import GameStorage, GameStorageKeys
-from src.joiner.parser import InputMessageParser
 from src.common.storage.meta_data_storage import MetaDataStorage
+from src.common.state import ProcessState
 
 class Joiner():
     """Class that represents the process that joins games and reviews"""
@@ -58,6 +58,13 @@ class Joiner():
         self._output_queue.close()
         self.pipe.close()
 
+    def _clear_finished_petitions(self):
+        petitions_to_clear = self._meta_data_storage.get_petitions_to_clear()
+        for petition_id in petitions_to_clear:
+            self._storage.clear(petition_id)
+            self._meta_data_storage.rm_from_clear(petition_id)
+        self._meta_data_storage.store()
+
     def run(self):
         """Main loop of the joiner"""
         try:
@@ -67,6 +74,7 @@ class Joiner():
                         break
                     data = json.loads(encoded_msg)
                     self._handle(data)
+                self._clear_finished_petitions()
         except Exception as e:
             logging.error(f"Error in joiner run loop: {e}")
         finally:
@@ -86,12 +94,28 @@ class Joiner():
 
     def _handle_end(self, end: End):
         logging.info(f"Received end message: {end}")
-        self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
-        self._check_and_handle_petition_finish(end["petition_id"], end["sequence"])
+        sequence = str(end["sequence"])
+        status = self._meta_data_storage.get_status(end["petition_id"], sequence)
+        if status == ProcessState.FINISHED:
+            logging.info(f"Message {end['sequence']} for petition {end['petition_id']} already processed")
+            return
+        elif status == ProcessState.NOT_STARTED:
+            logging.info(f"Message {end['sequence']} for petition {end['petition_id']} with metadata already stored")
+            self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
+            self._meta_data_storage.update_status(end["petition_id"], sequence, ProcessState.METADATA_STORED)
+            self._meta_data_storage.store()
+
+        self._check_and_handle_petition_finish(end["petition_id"], sequence)
+        self._meta_data_storage.update_status(end["petition_id"], sequence, ProcessState.FINISHED)
+        self._meta_data_storage.store()
 
     def _handle_review(self, reviews_msg: dict):
         petition_id = reviews_msg["petition_id"]
-        self._meta_data_storage.increase_processed(petition_id)
+        sequence = str(reviews_msg["sequence"])
+        status = self._meta_data_storage.get_status(petition_id, sequence)
+        if status == ProcessState.FINISHED:
+            logging.info(f"Message {reviews_msg['sequence']} for petition {petition_id} already processed")
+            return
         joined_reviews = []
         game_ids = set(map(lambda x: x["app_id"], reviews_msg["reviews"]))
         games_info = {
@@ -108,11 +132,14 @@ class Joiner():
                 "petition_id": petition_id,
                 "type": "joiner_reviews",
                 "reviews": joined_reviews,
-                "sequence": reviews_msg["sequence"],
+                "sequence": sequence,
             }
         ))
+        self._meta_data_storage.increase_processed(petition_id)
         self._meta_data_storage.increase_to_forward(petition_id, key)
-        self._check_and_handle_petition_finish(petition_id, reviews_msg["sequence"])
+        self._check_and_handle_petition_finish(petition_id, sequence)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
+        self._meta_data_storage.store()
 
     def _check_and_handle_petition_finish(self, petition_id: int, sequence: int):
         meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
@@ -132,7 +159,8 @@ class Joiner():
             self._output_queue.send_messages(msgs)
             self._ends_sent.add(petition_id)
             logging.info(f"[{petition_id}] Total records: {meta_data.processed} - ends sent: {self._ends_sent}")
-            self._storage.clear(petition_id)
+            #self._storage.clear(petition_id)
+            self._meta_data_storage.add_to_clear(petition_id)
             self._meta_data_storage.clear_petition(petition_id)
             self._ends_sent.remove(petition_id) # TODO: this is strange he
 
