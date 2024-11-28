@@ -33,6 +33,7 @@ class TopGames(Storageable):
     games: List[Game]
     last_modified_by: str = None
     previous_modified_by: str = None
+    last_top_games: List[Game] = None
 
     dict = asdict
 

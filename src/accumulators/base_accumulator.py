@@ -90,10 +90,6 @@ class BaseAccumulator:
         self._storage.empty_key(petition_id)
         self._meta_data_storage.clear_petition(petition_id)
 
-    def _handle_end(self, petition_id, n):
-        self._meta_data_storage.update_with_end_information(petition_id, n)
-        self._handle_finish(petition_id)
-
     def _group_increments(self, data):
         grouped_games = defaultdict(int)
         for game_data in data:

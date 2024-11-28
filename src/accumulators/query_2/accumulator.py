@@ -6,6 +6,7 @@ from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from base_accumulator import BaseAccumulator
 from storage.top_storage import TopGamesStorage, Game, TopGames
 from common.storage.meta_data_storage import MetaDataStorage
+from common.state import ProcessState
 
 class TopReviewsAccumulator(BaseAccumulator):
     name = "Query2Accumulator"
@@ -53,13 +54,7 @@ class TopReviewsAccumulator(BaseAccumulator):
         self._meta_data_storage.clear_petition(petition_id)
 
 
-    def _handle(self, msg_dict):
-        """Process a game message and update storage."""
-        petition_id = str(msg_dict.pop("petition_id"))
-        if "type" in msg_dict and msg_dict["type"] == "END":
-            self._log(f"Received end message: {msg_dict}")
-            self._handle_end(petition_id, msg_dict["processed_records"])
-            return
+    def _update_top_games(self, petition_id, sequence, msg_dict):
         key = "games"
         actual_games = msg_dict[key]
         actual_games = [
@@ -69,12 +64,58 @@ class TopReviewsAccumulator(BaseAccumulator):
         top_10 = self._storage.get_top_games(petition_id)
         if not top_10:
             top_10 = TopGames([])
-        self._log(f"Received {len(actual_games)} games for petition {petition_id}")
-        self._log(f"Actual top 10: {top_10.games}")
 
         # TODO : careful with duplicated games
         new_top = heapq.nlargest(10, actual_games + top_10.games, lambda x: x.metric)
         top_10.games = new_top
-        self._storage.save_top_games(petition_id, top_10, last_modified_by=msg_dict["sequence"])
-        self._log(f"New top 10: {top_10.games}")
-        self._meta_data_storage.increase_processed(petition_id)
+        self._storage.save_top_games(petition_id, top_10, last_modified_by=sequence)
+
+
+    def _rollback_repeated(self, petition_id, sequence, msg_dict, is_end):
+        if is_end:
+            self._meta_data_storage.update_with_end_information(petition_id, -msg_dict["processed_records"], ends_received=-1)
+        else:
+            self._meta_data_storage.decrease_processed(petition_id)
+            top = self._storage.get_top_games(petition_id)
+            if top.last_modified_by == sequence:
+                top.games = top.last_top_games
+                self._storage.save_top_games(petition_id, top, last_modified_by=top.previous_modified_by)
+
+
+    def _handle(self, msg_dict):
+        """Process a game message and update storage."""
+        petition_id = str(msg_dict.pop("petition_id"))
+        sequence = str(msg_dict.pop("sequence"))
+        is_end = "type" in msg_dict and msg_dict["type"] == "END"
+        status = self._meta_data_storage.get_status(petition_id, sequence)
+        if status == ProcessState.FINISHED:
+            self._log(f"Skipping already finished petition {petition_id}")
+            return
+        elif status == ProcessState.METADATA_STORED:
+            self._log(f"Message {sequence} for petition {petition_id} with metadata already stored")
+            self._rollback_repeated(petition_id, sequence, msg_dict, is_end)
+        elif status == ProcessState.RESULTS_STORED:
+            self._log(f"Message {sequence} for petition {petition_id} with results already stored")
+            self._handle_finish(petition_id)
+            self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
+            self._meta_data_storage.store()
+            return
+
+
+        if is_end:
+            self._meta_data_storage.update_with_end_information(petition_id, msg_dict["processed_records"])
+        else:
+            self._meta_data_storage.increase_processed(petition_id)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.METADATA_STORED)
+        self._meta_data_storage.store()
+
+        if not is_end:
+            self._update_top_games(petition_id, sequence, msg_dict)
+            self._meta_data_storage.update_status(petition_id, sequence, ProcessState.RESULTS_STORED)
+            self._meta_data_storage.store()
+
+        self._handle_finish(petition_id)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
+        self._meta_data_storage.store()
+
+
