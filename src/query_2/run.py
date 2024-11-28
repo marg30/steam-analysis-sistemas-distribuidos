@@ -79,6 +79,7 @@ class Top10PlaytimeQuery:
                 "metric":game["metric"]
             })
         self.__handle_finish(petition_id)
+        self._meta_data_storage.store()
 
     def __call__(self):
         """Start processing messages from the input queue."""
