@@ -75,8 +75,8 @@ class Top10PlaytimeQuery:
         for game in data["data"]:
             self._storage.save_game_data(petition_id, {
                 "app_id":game["app_id"],
-                "app_name":game["name"],
-                "metric":game["average_playtime"]
+                "app_name":game["app_name"],
+                "metric":game["metric"]
             })
         self.__handle_finish(petition_id)
 

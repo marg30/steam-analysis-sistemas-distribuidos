@@ -33,9 +33,12 @@ class BaseAccumulator:
         self.node_id = node_id
         self._run = True
         self._pre_amount = pre_amount
+        self._init_storage()
+        signal.signal(signal.SIGTERM, self.__handle_sigterm)
+
+    def _init_storage(self):
         self._storage = GameStorage(Path("/data"))
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
-        signal.signal(signal.SIGTERM, self.__handle_sigterm)
 
     def _init_communication(self, node_id, pre_amount, post_amount):
         raise NotImplementedError
