@@ -7,3 +7,5 @@ class MessageTypes(Enum):
     Result = b'4'
     NewRequest = b'5'
     ThankYou = b'6'
+    Announce = b'7'
+    AnnounceAck = b'8'
