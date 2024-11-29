@@ -12,6 +12,7 @@ from protocol.serialization.types import MessageTypes
 from protocol.serialization.new_request import NewRequestMessage
 from protocol.serialization.thank_you import ThankYouMessage
 from protocol.serialization.announcement import AnnounceMessage
+from client_retry import MaxRetriesReached, RetryDecorator
 from user_input import csv_chunk_generator
 
 RESULTS = [
@@ -36,47 +37,75 @@ class Client:
             handler=self.__handle_sigterm
         )
 
+    def _start_connection(self):
+        self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._sock.connect((self._config.server_ip, self._config.server_port))
+
     def _announce(self):
+        logging.info(f"Attempting to announce to server.")
         self._sock.settimeout(2.0)
-        while not self._shutdown_flag:
-            if self._petition_id is None:
-                Protocol.send(self._sock, AnnounceMessage.encode())
-            else:
-                Protocol.send(self._sock, AnnounceMessage.encode(petition_id=self._petition_id))
-            logging.info(f"Announced and waiting for response")
+        retries = 0
+        while not self._shutdown_flag and retries < 3:
             try:
-                msg = Protocol.recv(self._sock)
-                code = Protocol.code(msg)
-                if code != MessageTypes.AnnounceAck.value:
+                if self._petition_id is None:
+                    logging.info(f"Announced and waiting for response")
+                    Protocol.send(self._sock, AnnounceMessage.encode())
+                else:
+                    logging.info(f"Announcing with petition_id:{self._petition_id} and waiting for response")
+                    Protocol.send(self._sock, AnnounceMessage.encode(petition_id=self._petition_id))
+                try:
+                    msg = Protocol.recv(self._sock)
+                    code = Protocol.code(msg)
+                    if code != MessageTypes.AnnounceAck.value:
+                        continue
+                    self._petition_id = msg[2]
+                    break
+                except socket.timeout:
                     continue
-                self._petition_id = msg[2]
-                break
-            except socket.timeout:
-                continue
+            except ConnectionError as e:
+                self._start_connection()
+                sleep_time = 10 * (2 ** (retries - 1))
+                retries += 1
+                print(f"Retry {retries}/3 after {sleep_time:.2f}s due to {e}")
+                time.sleep(sleep_time)
+            except Exception as e:
+                logging.error(e, exc_info=True)
+                raise e
 
     def _send_games(self):
+        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
+        def do_send_games(batch):
+            Protocol.send(self._sock, GamesChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] GAMES RUN: {self._runs}")
+
         games_chunk = csv_chunk_generator(
             self._config.games_path,
             self._config.games_batch_size,
             skip_header=True
         )
         for batch in games_chunk:
-            Protocol.send(self._sock, GamesChunkMessage.encode(batch))
-            logging.info(f"[DEBUG] GAMES RUN: {self.run}")
+            do_send_games(batch)
 
-    def _send_review(self):
+    def _send_reviews(self):
+        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
+        def do_send_reviews(batch):
+            Protocol.send(self._sock, ReviewsChunkMessage.encode(batch))
+            logging.info(f"[DEBUG] REVIEWS RUN: {self._runs}")
+
         reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
             self._config.reviews_batch_size,
             skip_header=True
         )
         for batch in reviews_batches:
-            Protocol.send(self._sock, ReviewsChunkMessage.encode(batch))
-            logging.info(f"[DEBUG] REVIEWS RUN: {self.run}")
+            do_send_reviews(batch)
 
     def _send_end(self):
-        logging.info("Sending end message")
-        Protocol.send(self._sock, EndMessage.encode())
+        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
+        def do_send_end():
+            logging.info("Sending end message")
+            Protocol.send(self._sock, EndMessage.encode())
+        do_send_end()
 
     def _handle_result(self, msg):
         code = Protocol.code(msg)
@@ -99,14 +128,17 @@ class Client:
                 logging.debug(f"[DEBUG] attempted to remove {result['query']}.")
 
     def _show_results(self):
-        logging.info(f"Waiting for results")
-        self._sock.settimeout(2.0)
-        while not self._shutdown_flag and self._expected_results:
-            try:
-                msg = Protocol.recv(self._sock)
-                self._handle_result(msg)
-            except socket.timeout:
-                continue
+        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
+        def do_show_results():
+            logging.info(f"Waiting for results")
+            self._sock.settimeout(2.0)
+            while not self._shutdown_flag and self._expected_results:
+                try:
+                    msg = Protocol.recv(self._sock)
+                    self._handle_result(msg)
+                except socket.timeout:
+                    continue
+        do_show_results()
 
     def _end_run(self, start_time):
         self._results["execution_time"] = time.time() - start_time
@@ -119,12 +151,13 @@ class Client:
         start_time = time.time()
         self._announce()
         self._send_games()
-        self._send_review()
+        self._send_reviews()
         self._send_end()
         self._show_results()
         self._end_run(start_time)
 
     def send_new_request(self):
+        # TODO : retry
         self._results = defaultdict(list)
         self._expected_results = RESULTS.copy()
         logging.info("Sending new request message")
@@ -136,23 +169,25 @@ class Client:
 
     def run(self):
         try:
-            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-                self._sock = sock
-                self._sock.connect((self._config.server_ip, self._config.server_port))
-                logging.info(f"Connecting to {self._config.server_ip}:{self._config.server_port}")
-                logging.info("Connected to the server.")
+            self._start_connection()
+            logging.info(f"Connecting to {self._config.server_ip}:{self._config.server_port}")
+            logging.info("Connected to the server.")
+            self.send_files_and_wait_result()
+            if self._config.send_twice:
+                self.send_new_request()
                 self.send_files_and_wait_result()
-                if self._config.send_twice:
-                    self.send_new_request()
-                    self.send_files_and_wait_result()
-                self.send_close()
+            self.send_close()
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
         except OSError as e:
             logging.info(f'Queue closed: {e}', exc_info=True)
         except RuntimeError as e:
             # Socket was closed
-            pass
+            logging.error(f"UNEX server: {e} - {type(e)}", exc_info=True)
+        except MaxRetriesReached as e:
+            logging.info(f"Max retries reached.")
+        finally:
+            self._sock.close()
 
     def __handle_sigterm(self, signum, frame):
         self._shutdown_flag = True
