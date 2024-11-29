@@ -162,7 +162,7 @@ class EnglishNegativeReviewsAccumulator:
         self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.FINISHED)
         self._meta_data_storage.store()
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Negative Shooters in English Accumulator...")
         while self._run:

@@ -1,12 +1,12 @@
 """Module to implement sharding of the storage"""
 import logging
 import shutil
+
 from typing import Optional, List
 from pathlib import Path
-try:
-    from common.storage.key import StorageKeys
-except ImportError as e:
-    from src.common.storage.key import StorageKeys
+
+from common.storage.key import StorageKeys
+
 
 class Storageable:
     """Class to represent an object that can be stored"""

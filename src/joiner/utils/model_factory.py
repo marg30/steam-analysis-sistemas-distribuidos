@@ -1,6 +1,6 @@
 """Module containing logic and utils to build joiner related entities"""
 from enum import Enum
-from src.joiner.models import GameInfo, Review, End
+from joiner.models import GameInfo, Review, End
 
 class InputMessageTypes(Enum):
     """Enum with the different input message types"""

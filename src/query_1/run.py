@@ -128,7 +128,7 @@ class Run:
         self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
         self._meta_data_storage.store()
 
-    def __call__(self):
+    def run(self):
         while self._run:
             try:
                 with self.input_source.next() as msg:

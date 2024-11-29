@@ -1,10 +1,7 @@
-import logging
 import sys
 from typing import Dict
-try:
-    from mom.mom_exchange import PublisherExchange, ExchangeType
-except ImportError:
-    from src.mom.mom_exchange import PublisherExchange, ExchangeType
+
+from mom.mom_exchange import PublisherExchange, ExchangeType
 
 
 class PublisherUniformExchange(PublisherExchange):

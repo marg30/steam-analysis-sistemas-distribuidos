@@ -5,6 +5,7 @@ NODE_ID = "NODE_ID"
 PRE_AMOUNT = "PRE_AMOUNT"
 INDIE_SHOOTER_CONSUMERS = "INDIE_SHOOTER_CONSUMERS"
 INDIE_CONSUMERS = "INDIE_CONSUMERS"
+NODE_NAME_KEY = "NODE_NAME"
 
 
 class GenreFilterConfig(BaseConfig):
@@ -17,3 +18,4 @@ class GenreFilterConfig(BaseConfig):
         self.pre_amount = int(self.read(PRE_AMOUNT))
         self.indie_shooter_consumers = int(self.read(INDIE_SHOOTER_CONSUMERS))
         self.indie_consumers = int(self.read(INDIE_CONSUMERS))
+        self.node_name = self.read(NODE_NAME_KEY)

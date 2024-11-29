@@ -34,6 +34,11 @@ docker-compose-down:
 	docker compose -f docker-compose-dev.yaml down
 .PHONY: docker-compose-down
 
+docker-compose-down-wo-rabbit:
+	docker compose -f docker-compose-dev.yaml stop $(shell docker compose -f docker-compose-dev.yaml ps --services | grep -v rabbitmq)
+	docker compose -f docker-compose-dev.yaml rm -f $(shell docker compose -f docker-compose-dev.yaml ps --services | grep -v rabbitmq)
+.PHONY: docker-compose-down-wo-rabbit
+
 docker-compose-logs:
 	docker compose -f docker-compose-dev.yaml logs -f
 .PHONY: docker-compose-logs

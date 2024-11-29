@@ -2,6 +2,7 @@ from protocol.serialization.csv_line_chunk import GamesChunkMessage, ReviewsChun
 from protocol.serialization.result import ResultMessage
 from protocol.serialization.new_request import NewRequestMessage
 from protocol.serialization.thank_you import ThankYouMessage
+from protocol.serialization.announcement import AnnounceMessage, AnnounceAckMessage
 
 __all__ = [
     "GamesChunkMessage",
@@ -9,5 +10,7 @@ __all__ = [
     "EndMessage",
     "ResultMessage",
     "NewRequestMessage",
-    "ThankYouMessage"
+    "ThankYouMessage",
+    "AnnounceMessage",
+    "AnnounceAckMessage",
 ]

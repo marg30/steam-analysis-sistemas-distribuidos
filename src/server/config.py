@@ -6,6 +6,7 @@ LOGGING_LEVEL_KEY="LOGGING_LEVEL"
 JOINERS_AMOUNT_KEY="JOINER_AMOUNT"
 PLATFORM_AMOUNT_KEY="PLATFORM_AMOUNT"
 GENRE_AMOUNT_KEY="GENRE_AMOUNT"
+NODE_NAME_KEY="NODE_NAME"
 
 class ServerConfig(BaseConfig):
 
@@ -17,3 +18,4 @@ class ServerConfig(BaseConfig):
         self.joiners_amount = int(self.read(JOINERS_AMOUNT_KEY))
         self.platform_filter_amount = int(self.read(PLATFORM_AMOUNT_KEY))
         self.genre_filter_amount = int(self.read(GENRE_AMOUNT_KEY))
+        self.node_name = self.read(NODE_NAME_KEY)

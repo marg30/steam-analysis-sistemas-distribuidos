@@ -10,7 +10,7 @@ SHOOTER_NEGATIVE_FOR_QUERY_5_CONSUMERS = (
 SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS = (
     "SHOOTER_NEGATIVE_FOR_LANGUAGE_CONSUMERS"
 )
-
+NODE_NAME_KEY = "NODE_NAME"
 
 class SentimentConfig(BaseConfig):
     """Class to read the filter configuration dynamically"""
@@ -19,6 +19,7 @@ class SentimentConfig(BaseConfig):
         super().__init__(config_fname)
         self.logging_level = self.read(LOGGING_LEVEL_KEY)
         self.node_id = int(self.read(NODE_ID))
+        self.node_name = self.read(NODE_NAME_KEY)
         self.pre_amount = int(self.read(PRE_AMOUNT))
         self.indie_positive_consumers = int(
             self.read(INDIE_POSITIVE_CONSUMERS)

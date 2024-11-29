@@ -157,7 +157,7 @@ class BaseAccumulator:
         self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
         self._meta_data_storage.store()
 
-    def __call__(self):
+    def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Top Reviews Accumulator...")
         while self._run:
