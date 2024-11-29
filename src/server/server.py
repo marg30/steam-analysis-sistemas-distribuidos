@@ -47,7 +47,7 @@ class Server:
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._processes = []
         self._shutdown_flag = Manager().Value('i', 0)
-        self._current_sequence = Manager().dict()
+        self._current_sequence = Manager().dict() # TODO: persist & recover with ID
         self._handlers = {
             MessageTypes.Announce.value: self.__handle_annouce,
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
@@ -58,31 +58,31 @@ class Server:
         }
         self._petition_id = 0
         self._client_sock = None
-        self._finished_games = False
-        self._send_finished = False
-        self._await_client = True
-        self._client_closed = False
-        self._expected_results = self.__expected_results()
+        self._finished_games = False # TODO: persist & recover with ID
+        self._send_finished = False # TODO: persist & recover with ID
+        self._await_client = True # TODO: persist & recover with ID
+        self._client_closed = False # TODO: persist & recover with ID
+        self._expected_results = self.__expected_results() # TODO: persist & recover with ID
 
         # Incomplete Chunks
-        self._game_accumulator = None
-        self._review_accumulator = None
+        self._game_accumulator = None # TODO: persist & recover with ID
+        self._review_accumulator = None # TODO: persist & recover with ID
         
         # Joiners
         self._joiners_amount = config.joiners_amount
         self.joiner_exchange = None
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
-        self._processed = defaultdict(int)
+        self._processed = defaultdict(int) # TODO: persist & recover with ID
 
         # Platforms Filter
         self.platform_exchange = None
         self._platform_filter_amount = config.platform_filter_amount
-        self._platform_forward = defaultdict(int)
+        self._platform_forward = defaultdict(int) # TODO: persist & recover with ID
 
         # Genre Filter
         self.genre_exchange = None
         self._genre_filter_amount = config.genre_filter_amount
-        self._genre_forward = defaultdict(int)
+        self._genre_forward = defaultdict(int) # TODO: persist & recover with ID
 
     def __expected_results(self):
         return [
@@ -113,11 +113,16 @@ class Server:
                     break
                 raise
 
+    def __restore_metadata(self):
+        pass
+
+
     def __handle_annouce(self, msg: list):
         previous_petition_id = self._petition_id
         msg_petition_id = msg[-1]
         if msg_petition_id >= 0:
             self._petition_id = msg_petition_id
+            self.__restore_metadata()
         logging.info(f"[{previous_petition_id} -> {self._petition_id}] - Sending AnnounceAck")
         Protocol.send(
             self._client_sock,
