@@ -5,8 +5,8 @@ import json
 
 from mom.uniform_exchange import PublisherUniformExchange
 from mom.mom_exchange import SuscriberExchange
-from joiner.models import JoinedData, End
-from joiner.storage.game_storage import GameStorage, GameStorageKeys
+from models import JoinedData, End
+from storage.game_storage import GameStorage, GameStorageKeys
 from common.storage.meta_data_storage import MetaDataStorage
 from common.state import ProcessState
 

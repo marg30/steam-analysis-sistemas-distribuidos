@@ -119,7 +119,7 @@ services:
   joiner1:
     container_name: joiner1
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner1
@@ -140,7 +140,7 @@ services:
   joiner2:
     container_name: joiner2
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner2
@@ -161,7 +161,7 @@ services:
   joiner3:
     container_name: joiner3
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner3
@@ -182,7 +182,7 @@ services:
   joiner4:
     container_name: joiner4
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner4
