@@ -5,24 +5,47 @@ from protocol.serialization.charset import SpecialCharset
 class CsvChunkMessage(Message):
     CODE = None
 
+    SEQUENCE_NUMBER_LEN = 5
+    DATA_LEN = 5
+
     @classmethod
-    def encode(cls, chunk, *args, **kwargs) -> bytearray:
+    def encode(cls, sequence_number, chunk, *args, **kwargs) -> bytearray:
         message_bytes = bytearray()
         serialized_chunk = chunk.encode()
-        serialized_chunk_len = len(serialized_chunk).to_bytes(5,"big")
+        serialized_chunk_len = len(serialized_chunk)
+        serialized_sequence_number = sequence_number.to_bytes(cls.SEQUENCE_NUMBER_LEN, "big")
+        serialized_sequence_number_len = len(serialized_sequence_number)
         message_bytes.extend(cls.CODE)
-        message_bytes.extend(serialized_chunk_len)
+        message_bytes.extend(serialized_sequence_number)
+        message_bytes.extend((serialized_chunk_len + serialized_sequence_number_len).to_bytes(cls.DATA_LEN,"big"))
         message_bytes.extend(serialized_chunk)
         return message_bytes
 
     def decode(self, data_bytes) -> list:
-        return list(map(lambda x: x.encode(), data_bytes.decode().split(SpecialCharset.RECORD_SEPARATOR.value)))
+        sequence_number = int.from_bytes(data_bytes[:self.SEQUENCE_NUMBER_LEN], "big", signed=False)
+        return sequence_number, list(map(lambda x: x.encode(), data_bytes[self.SEQUENCE_NUMBER_LEN:].decode().split(SpecialCharset.RECORD_SEPARATOR.value)))
 
 class GamesChunkMessage(CsvChunkMessage):
     CODE = MessageTypes.GamesChunk.value
 
 class ReviewsChunkMessage(CsvChunkMessage):
     CODE = MessageTypes.ReviewsChunk.value
+
+class AckMessage(Message):
+    CODE = MessageTypes.Ack.value
+    SEQUENCE_NUMBER_LEN = 5
+
+    @classmethod
+    def encode(cls, sequence_number) -> bytearray:
+        message_bytes = bytearray()
+        serialized_sequence_number = sequence_number.to_bytes(cls.SEQUENCE_NUMBER_LEN, "big")
+        message_bytes.extend(cls.CODE)
+        message_bytes.extend((5).to_bytes(5,"big"))
+        message_bytes.extend(serialized_sequence_number)
+
+    @classmethod
+    def decode(self, data_bytes) -> int:
+        int.from_bytes(data_bytes, "big", signed=False)
 
 class EndMessage(Message):
     CODE = MessageTypes.End.value

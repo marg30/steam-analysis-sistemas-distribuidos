@@ -9,3 +9,4 @@ class MessageTypes(Enum):
     ThankYou = b'6'
     Announce = b'7'
     AnnounceAck = b'8'
+    Ack = b'9'

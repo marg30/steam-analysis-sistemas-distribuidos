@@ -74,31 +74,31 @@ class Client:
 
     def _send_games(self):
         @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
-        def do_send_games(batch):
-            Protocol.send(self._sock, GamesChunkMessage.encode(batch))
+        def do_send_games(sequence_number, batch):
+            Protocol.send(self._sock, GamesChunkMessage.encode(sequence_number, batch))
             logging.info(f"[DEBUG] GAMES RUN: {self._runs}")
 
-        games_chunk = csv_chunk_generator(
+        sequence_number, games_chunk = csv_chunk_generator(
             self._config.games_path,
             self._config.games_batch_size,
             skip_header=True
         )
         for batch in games_chunk:
-            do_send_games(batch)
+            do_send_games(sequence_number, batch)
 
     def _send_reviews(self):
         @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
-        def do_send_reviews(batch):
-            Protocol.send(self._sock, ReviewsChunkMessage.encode(batch))
+        def do_send_reviews(sequence_number, batch):
+            Protocol.send(self._sock, ReviewsChunkMessage.encode(sequence_number, batch))
             logging.info(f"[DEBUG] REVIEWS RUN: {self._runs}")
 
-        reviews_batches = csv_chunk_generator(
+        sequence_number, reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
             self._config.reviews_batch_size,
             skip_header=True
         )
         for batch in reviews_batches:
-            do_send_reviews(batch)
+            do_send_reviews(sequence_number, batch)
 
     def _send_end(self):
         @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)

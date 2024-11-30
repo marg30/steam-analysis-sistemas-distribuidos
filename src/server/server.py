@@ -17,6 +17,7 @@ from mom.uniform_exchange import PublisherUniformExchange
 from config import ServerConfig
 from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
+from protocol.serialization.csv_line_chunk import AckMessage
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
 from common.storage.meta_data_storage import MetaDataStorage
@@ -118,7 +119,13 @@ class Server:
             AnnounceAckMessage().encode(petition_id=self._petition_id)
         )
 
-    def __handle_games_batch(self, games_batch):
+    def __handle_games_batch(self, sequence_number, games_batch):
+        if self.storage.get_adhoc_status(self._petition_id, f"processed_sequence_games_{sequence_number}", default=False):
+            Protocol.send(
+                self._client_sock,
+                AckMessage.encode(sequence_number)
+            )
+            return
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
         filtered_games = list(filter(valid_game, parsed_games))
         joiner_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence")
@@ -143,6 +150,7 @@ class Server:
         self.storage.update_adhoc_status(
             self._petition_id,
             {
+                f"processed_sequence_games_{sequence_number}": True,
                 "msg_sequence": genre_sequence_number + 1,
                 "joiner_forward": {joiner_key: self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={}).get(joiner_key, 0) + 1},
                 "platform_forward": {platform_key: self.storage.get_adhoc_status(self._petition_id, "platform_forward", default={}).get(platform_key, 0) + 1},
@@ -150,6 +158,10 @@ class Server:
             }
         )
         self.storage.store()
+        Protocol.send(
+            self._client_sock,
+            AckMessage.encode(sequence_number)
+        )
 
     def __notify_games_end(self):
         if self.storage.get_adhoc_status(self._petition_id, "finished_games", raise_on_key_error=True):
@@ -183,7 +195,13 @@ class Server:
         })
         self.storage.store()
 
-    def __handle_reviews_batch(self, reviews_batch):
+    def __handle_reviews_batch(self, sequence_number, reviews_batch):
+        if self.storage.get_adhoc_status(self._petition_id, f"processed_sequence_reviews_{sequence_number}", default=False):
+            Protocol.send(
+                self._client_sock,
+                AckMessage.encode(sequence_number)
+            )
+            return
         self.__notify_games_end()
         current_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence", raise_on_key_error=True)
         parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
@@ -197,10 +215,15 @@ class Server:
         key = self.joiner_exchange.send_message(json.dumps(msg))
 
         self.storage.update_adhoc_status(self._petition_id, {
+            f"processed_sequence_reviews_{sequence_number}": True,
             "joiner_forward": {key: self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={}).get(key, 0) + 1},
             "msg_sequence": current_sequence_number + 1,
         })
         self.storage.store()
+        Protocol.send(
+            self._client_sock,
+            AckMessage.encode(sequence_number)
+        )
 
     def __handle_end(self, _):
         processed_count = self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={})
@@ -227,7 +250,8 @@ class Server:
     def __handle_batch_chunk(
         self, msg: list, apply_fn
     ):
-        data = msg[2]
+        sequence_number = msg[2]
+        data = msg[3]
         first_record: bytes = data[0]
         last_record: bytes = data[-1]
         if self._game_accumulator:
@@ -243,13 +267,13 @@ class Server:
             if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
                 self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
-            apply_fn([acumm] + data[1:last_index])
+            apply_fn(sequence_number, [acumm] + data[1:last_index])
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
             self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
-            apply_fn(data[:-1])
+            apply_fn(sequence_number, data[:-1])
             return
-        apply_fn(data)
+        apply_fn(sequence_number, data)
 
     def __handle_games_chunk(self, msg: list):
         self.__handle_batch_chunk(msg, self.__handle_games_batch)

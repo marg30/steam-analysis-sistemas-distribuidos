@@ -1,8 +1,9 @@
-from protocol.serialization.charset import SpecialCharset
+"""Util module for CSV reading"""
 
 def csv_chunk_generator(file_path, max_chunk_size, skip_header=False):
     """Read a CSV file and yield a chunk of rows in batches
     with length less than `max_chunk_size`."""
+    sequence_number = 1
     with open(file_path, mode='r') as file:
         if skip_header:
             next(file)
@@ -14,7 +15,8 @@ def csv_chunk_generator(file_path, max_chunk_size, skip_header=False):
                 continue
 
             batch += row
-            yield batch
+            yield sequence_number, batch
+            sequence_number += 1
             batch = ""
-        # if batch:
-        #     yield batch
+        if batch:
+            yield batch
