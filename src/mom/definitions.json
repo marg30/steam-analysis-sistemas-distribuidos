@@ -39,6 +39,27 @@
             "arguments": {}
         },
         {
+            "name": "joiner_2",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "joiner_3",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "joiner_4",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
             "name": "GenreFilter_1",
             "vhost": "/",
             "durable": true,
@@ -89,6 +110,20 @@
         },
         {
             "name": "LanguageFilter_4",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_5",
+            "vhost": "/",
+            "durable": true,
+            "auto_delete": false,
+            "arguments": {}
+        },
+        {
+            "name": "LanguageFilter_6",
             "vhost": "/",
             "durable": true,
             "auto_delete": false,
@@ -277,6 +312,48 @@
             "routing_key": "games"
         },
         {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_2",
+            "destination_type": "queue",
+            "routing_key": "2"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_2",
+            "destination_type": "queue",
+            "routing_key": "games"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_3",
+            "destination_type": "queue",
+            "routing_key": "3"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_3",
+            "destination_type": "queue",
+            "routing_key": "games"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_4",
+            "destination_type": "queue",
+            "routing_key": "4"
+        },
+        {
+            "source": "joiner_exchange",
+            "vhost": "/",
+            "destination": "joiner_4",
+            "destination_type": "queue",
+            "routing_key": "games"
+        },
+        {
             "source": "genre_filter",
             "vhost": "/",
             "destination": "GenreFilter_1",
@@ -331,6 +408,20 @@
             "destination": "LanguageFilter_4",
             "destination_type": "queue",
             "routing_key": "shooter_negative_for_language.4"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_5",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.5"
+        },
+        {
+            "source": "output_sentiment",
+            "vhost": "/",
+            "destination": "LanguageFilter_6",
+            "destination_type": "queue",
+            "routing_key": "shooter_negative_for_language.6"
         },
         {
             "source": "output_year",
