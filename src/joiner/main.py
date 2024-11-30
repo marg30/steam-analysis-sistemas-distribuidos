@@ -1,8 +1,8 @@
 """Main module for joiner package."""
 import logging
-from joiner.utils.cli import JoinerArgumentParser
-from joiner.utils.config import JoinerConfig
-from joiner.joiner import Joiner
+from utils.cli import JoinerArgumentParser
+from utils.config import JoinerConfig
+from joiner import Joiner
 from node.node import Node
 
 def main():

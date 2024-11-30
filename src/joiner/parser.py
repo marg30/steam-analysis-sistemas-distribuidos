@@ -3,7 +3,7 @@ import csv
 import logging
 import sys
 
-from joiner.utils.model_factory import ModelFactory, InputMessageTypes
+from utils.model_factory import ModelFactory, InputMessageTypes
 from typing import Any
 
 csv.field_size_limit(sys.maxsize)

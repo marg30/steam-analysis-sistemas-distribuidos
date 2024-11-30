@@ -79,6 +79,7 @@ class MetaDataStorage:
 
     def __init__(self, storage_path: Path):
         self.storage_file = storage_path / "meta_data_file"
+        self.tmp_storage_file = storage_path / "meta_data_file.tmp"
         self.meta_data = self._load_all()
 
     def _load_all(self) -> MetaData:
@@ -96,12 +97,17 @@ class MetaDataStorage:
     def _save_all(self):
         """Save metadata to the storage file."""
         os.makedirs(self.storage_file.parent, exist_ok=True)
-        with open(self.storage_file, "wb") as f:
+        with open(self.tmp_storage_file, "wb") as f:
             f.write(self.meta_data.to_bytes())
+        os.replace(self.tmp_storage_file, self.storage_file)
 
-    def get_meta_data_for_petition(self, petition_id: int) -> MetaDataForPetition:
+    def get_meta_data_for_petition(self, petition_id: str) -> MetaDataForPetition:
         """Retrieve or create metadata for a given petition ID."""
-        return self.meta_data.petitions.setdefault(petition_id, MetaDataForPetition())
+        try:
+            return self.meta_data.petitions[petition_id]
+        except KeyError:
+            logging.info(f"Metadata not found for petition {petition_id}. Creating new metadata.")
+            return self.meta_data.petitions.setdefault(petition_id, MetaDataForPetition())
 
     def get_petitions_to_clear(self) -> list:
         """Retrieve the list of petitions to clear."""
@@ -113,6 +119,7 @@ class MetaDataStorage:
         for field, increment in kwargs.items():
             if hasattr(meta, field):
                 current_value = getattr(meta, field)
+                logging.info(f"Metadata for petition {petition_id} - {field}: current value: {current_value} - increment: {increment}")
                 # Handle increments for dicts separately
                 if isinstance(current_value, dict) and isinstance(increment, dict):
                     for key, value in increment.items():

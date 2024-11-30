@@ -74,7 +74,7 @@ BASE_JOINER = """
   joiner{id}:
     container_name: joiner{id}
     image: joiner:latest
-    entrypoint: python3 -m joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner{id}
@@ -143,6 +143,7 @@ BASE_QUERY = """
     - testing_net
     volumes:
     - ./src/{folder}/config.ini:/config.ini
+    - ./meta_data/{name}:/meta_data
 
     depends_on:
       rabbitmq:
@@ -165,6 +166,7 @@ BASE_ACCUMULATOR = """
     - testing_net
     volumes:
     - ./src/accumulators/config.ini:/config.ini
+    - ./meta_data/{name}:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy

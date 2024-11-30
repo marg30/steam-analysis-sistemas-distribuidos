@@ -79,7 +79,7 @@ class Filter:
             self._send_end_messages(data, meta_data)
             self._ends_sent.add(end_handling_key)
             self._log(f"Total records: {meta_data.processed}.")
-            self._clean(data)
+            self.storage.add_to_clear(end_handling_key)
 
     def __handle_sigterm(self, signum, frame):
         self._run = False
@@ -95,12 +95,22 @@ class Filter:
     def _log(self, message, level=logging.INFO):
         logging.log(level, f"[{self.filter_name}] {message}")
 
+    def _clear_finished_petitions(self):
+        petitions_to_clear = self.storage.get_petitions_to_clear()
+        for petition_id in petitions_to_clear:
+            self.storage.clear_petition(petition_id)
+            self.storage.rm_from_clear(petition_id)
+        self.storage.store()
+
     def run(self):
         """
         Main process loop for receiving and processing messages.
         """
 
         self._log("Starting filter...")
+        for key in self.storage.meta_data.petitions:
+            self._log(f"Metadata for petition {key}")
+            self._log(self.storage.meta_data.petitions[key].dict())
         while self._run:
             with self.input_source.next() as encoded_msg:
                 if encoded_msg:
@@ -108,12 +118,16 @@ class Filter:
                         f"Received message: {encoded_msg}", level=logging.DEBUG
                     )
                     data = json.loads(encoded_msg)
+                    self._log(f"Petition: {data.get('petition_id')} - Received message sequence: {data.get('sequence')}, {data.get('app_id')}, {data.get('name')}")
                     if data.get("type") == "END":
                         self._log("Received end message")
                         self._handle_end_message(data)
                     else:
                         self._process_data(data)
                         self.storage.increase_processed(self.end_handling_key(data))
+                    self.storage.store()
+                self._clear_finished_petitions()
+                md = self.storage.get_meta_data_for_petition(self.end_handling_key(data))
         self._log("Filter terminated.")
         self.close()
 
