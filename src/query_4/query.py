@@ -6,26 +6,11 @@ from collections import defaultdict
 from pathlib import Path
 from mom.mom_queue import MOMQueue
 from storage.games import GameStorage, Game
-from common.storage.meta_data_storage import ProcessState
+from common.state import ProcessState
 from storage.meta_data_storage import Query4MetaDataStorage
-import random
-import sys
 
 QUERY_NAME = "Query4 - Negative Shooters in English"
 
-class ProcessState(int, Enum):
-    """Enum to represent the state of a petition."""
-    NOT_STARTED = 0
-    METADATA_STORED = 1
-    RESULTS_STORED = 2
-    FINISHED = 3
-
-    def __eq__(self, other):
-        if isinstance(other, int):
-            return self.value == other
-        if not isinstance(other, ProcessState):
-            return False
-        return self.value == other.value
 
 class EnglishNegativeReviewsAccumulator:
 
