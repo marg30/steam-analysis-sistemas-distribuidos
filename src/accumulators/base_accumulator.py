@@ -118,7 +118,11 @@ class BaseAccumulator:
                 game = self._storage.get_game({"petition_id": petition_id, "app_id": app_id})
                 if game is not None and game.last_modified_by == sequence:
                     game.metric -= value
-                    self._storage.save_game(petition_id, game, last_modified_by=game.previous_modified_by)
+                    self._storage.save_game(
+                        {'petition_id': petition_id, 'app_id': app_id},
+                        game,
+                        last_modified_by=game.previous_modified_by
+                    )
 
 
     def _handle(self, msg_dict):
