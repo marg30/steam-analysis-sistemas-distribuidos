@@ -31,7 +31,6 @@ class Joiner():
             output_name,
             {"genre": post_amount},
         )
-        logging.info(f"STORAGE PATH {data_dir}")
         self._storage = GameStorage(data_dir)
 
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
@@ -57,6 +56,7 @@ class Joiner():
         for petition_id in petitions_to_clear:
             self._storage.clear(petition_id)
             self._meta_data_storage.rm_from_clear(petition_id)
+            self._meta_data_storage.clear_petition(petition_id)
         self._meta_data_storage.store()
 
     def run(self):
@@ -82,29 +82,40 @@ class Joiner():
         self._handlers[msg_type](msg)
 
     def _handle_game(self, games_msg: dict):
-        self._meta_data_storage.increase_processed(games_msg["petition_id"])
+        petition_id = str(games_msg["petition_id"])
+        sequence = str(games_msg["sequence"])
+        status = self._meta_data_storage.get_status(petition_id, sequence)
+        if status == ProcessState.FINISHED:
+            logging.info(f"Message {games_msg['sequence']} for petition {petition_id} already processed")
+            return
+        elif status != ProcessState.METADATA_STORED:
+            self._meta_data_storage.increase_processed(petition_id)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.METADATA_STORED)
+        self._meta_data_storage.store()
         for game in games_msg["games"]:
-            self._storage.save_game(games_msg["petition_id"], game)
+            self._storage.save_game(petition_id, game)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
+        self._meta_data_storage.store()
 
     def _handle_end(self, end: End):
         logging.info(f"Received end message: {end}")
+        petition_id = str(end["petition_id"])
         sequence = str(end["sequence"])
-        status = self._meta_data_storage.get_status(end["petition_id"], sequence)
+        status = self._meta_data_storage.get_status(petition_id, sequence)
         if status == ProcessState.FINISHED:
             logging.info(f"Message {end['sequence']} for petition {end['petition_id']} already processed")
             return
         elif status == ProcessState.NOT_STARTED:
-            logging.info(f"Message {end['sequence']} for petition {end['petition_id']} with metadata already stored")
-            self._meta_data_storage.update_with_end_information(end["petition_id"], end["processed_records"])
-            self._meta_data_storage.update_status(end["petition_id"], sequence, ProcessState.METADATA_STORED)
+            self._meta_data_storage.update_with_end_information(petition_id, end["processed_records"])
+            self._meta_data_storage.update_status(petition_id, sequence, ProcessState.METADATA_STORED)
             self._meta_data_storage.store()
 
-        self._check_and_handle_petition_finish(end["petition_id"], sequence)
-        self._meta_data_storage.update_status(end["petition_id"], sequence, ProcessState.FINISHED)
+        self._check_and_handle_petition_finish(petition_id, sequence)
+        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
         self._meta_data_storage.store()
 
     def _handle_review(self, reviews_msg: dict):
-        petition_id = reviews_msg["petition_id"]
+        petition_id = str(reviews_msg["petition_id"])
         sequence = str(reviews_msg["sequence"])
         status = self._meta_data_storage.get_status(petition_id, sequence)
         if status == ProcessState.FINISHED:
@@ -155,8 +166,8 @@ class Joiner():
             logging.info(f"[{petition_id}] Total records: {meta_data.processed} - ends sent: {self._ends_sent}")
             #self._storage.clear(petition_id)
             self._meta_data_storage.add_to_clear(petition_id)
-            self._meta_data_storage.clear_petition(petition_id)
-            self._ends_sent.remove(petition_id) # TODO: this is strange he
+            #self._meta_data_storage.clear_petition(petition_id)
+            #self._ends_sent.remove(petition_id) # TODO: this is strange he
 
     def _ready_to_send_end(self, meta_data, previous_processes):
         return (
