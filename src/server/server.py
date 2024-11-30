@@ -203,11 +203,11 @@ class Server:
         self.storage.store()
 
     def __handle_end(self, _):
-        processed = self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={})
+        processed_count = self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={})
         current_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence", raise_on_key_error=True)
         for i in range(1, self._joiners_amount + 1):
             # TODO: change & unhardcode
-            processed = processed[f"joiner_{i}"] + processed['games']
+            processed = processed_count[f"joiner_{i}"] + processed_count['games']
             self.joiner_exchange.send_message(
                 json.dumps({
                     "petition_id": self._petition_id,

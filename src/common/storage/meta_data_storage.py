@@ -170,7 +170,9 @@ class MetaDataStorage:
         petition_md = self.get_meta_data_for_petition(petition_id)
         for key, status in statuses.items():
             if isinstance(status, dict):
-                petition_md.adhoc_statuses[key].update(status)
+                updated_status = petition_md.adhoc_statuses.get(key, {})
+                updated_status.update(status)
+                petition_md.adhoc_statuses[key] = updated_status
             else:
                 petition_md.adhoc_statuses[key] = status
 
