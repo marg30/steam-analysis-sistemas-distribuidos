@@ -15,7 +15,7 @@ def main():
         config.node_name,
         Joiner,
         config.node_id,
-        args.routing_key,
+        "joiner_"+str(args.routing_key),
         args.output_queue,
         args.data_dir,
         int(args.pre_amount),

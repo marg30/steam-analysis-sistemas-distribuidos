@@ -33,6 +33,7 @@ class MetaDataForPetition(Storageable):
     to_process: int = math.inf
     to_forward: dict = field(default_factory=dict)
     msg_statuses: dict = field(default_factory=dict)
+    adhoc_statuses: dict = field(default_factory=dict)
 
     dict = asdict
 
@@ -165,9 +166,22 @@ class MetaDataStorage:
         petition_md = self.get_meta_data_for_petition(petition_id)
         petition_md.msg_statuses[sequence] = status
 
+    def update_adhoc_status(self, petition_id, statuses):
+        petition_md = self.get_meta_data_for_petition(petition_id)
+        for key, status in statuses.items():
+            if isinstance(status, dict):
+                petition_md.adhoc_statuses[key].update(status)
+            else:
+                petition_md.adhoc_statuses[key] = status
+
     def get_status(self, petition_id, sequence):
         try:
             return self.get_meta_data_for_petition(petition_id).msg_statuses[sequence]
         except KeyError:
             logging.info(f"Status not found for petition {petition_id} and sequence {sequence}")
             return ProcessState.NOT_STARTED
+
+    def get_adhoc_status(self, petition_id, key, default=None, raise_on_key_error=False):
+        if raise_on_key_error:
+            return self.get_meta_data_for_petition(petition_id).adhoc_statuses[key]
+        return self.get_meta_data_for_petition(petition_id).adhoc_statuses.get(key, default)

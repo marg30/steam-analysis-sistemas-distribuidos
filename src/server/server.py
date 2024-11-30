@@ -1,6 +1,6 @@
-from collections import defaultdict
 import csv
 import json
+from pathlib import Path
 import socket
 import enum
 import logging
@@ -19,6 +19,7 @@ from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
+from common.storage.meta_data_storage import MetaDataStorage
 
 
 csv.field_size_limit(sys.maxsize)
@@ -34,7 +35,7 @@ def msg_sharding(consumers_amount, msg):
     Returns 'games' topic if it's a game message
     and shards reviews using msg contents.
     """
-    return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
+    return "joiner_"+str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
 
 class Server:
@@ -47,7 +48,8 @@ class Server:
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._processes = []
         self._shutdown_flag = Manager().Value('i', 0)
-        self._current_sequence = Manager().dict() # TODO: persist & recover with ID
+
+        self.storage = MetaDataStorage(Path("/meta_data"))
         self._handlers = {
             MessageTypes.Announce.value: self.__handle_annouce,
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
@@ -58,31 +60,23 @@ class Server:
         }
         self._petition_id = 0
         self._client_sock = None
-        self._finished_games = False # TODO: persist & recover with ID
-        self._send_finished = False # TODO: persist & recover with ID
-        self._await_client = True # TODO: persist & recover with ID
-        self._client_closed = False # TODO: persist & recover with ID
-        self._expected_results = self.__expected_results() # TODO: persist & recover with ID
 
         # Incomplete Chunks
-        self._game_accumulator = None # TODO: persist & recover with ID
-        self._review_accumulator = None # TODO: persist & recover with ID
+        self._game_accumulator = None # TODO: remove
+        self._review_accumulator = None # TODO: remove
         
         # Joiners
         self._joiners_amount = config.joiners_amount
         self.joiner_exchange = None
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
-        self._processed = defaultdict(int) # TODO: persist & recover with ID
 
         # Platforms Filter
         self.platform_exchange = None
         self._platform_filter_amount = config.platform_filter_amount
-        self._platform_forward = defaultdict(int) # TODO: persist & recover with ID
 
         # Genre Filter
         self.genre_exchange = None
         self._genre_filter_amount = config.genre_filter_amount
-        self._genre_forward = defaultdict(int) # TODO: persist & recover with ID
 
     def __expected_results(self):
         return [
@@ -113,16 +107,11 @@ class Server:
                     break
                 raise
 
-    def __restore_metadata(self):
-        pass
-
-
     def __handle_annouce(self, msg: list):
         previous_petition_id = self._petition_id
         msg_petition_id = msg[-1]
         if msg_petition_id >= 0:
             self._petition_id = msg_petition_id
-            self.__restore_metadata()
         logging.info(f"[{previous_petition_id} -> {self._petition_id}] - Sending AnnounceAck")
         Protocol.send(
             self._client_sock,
@@ -132,82 +121,108 @@ class Server:
     def __handle_games_batch(self, games_batch):
         parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
         filtered_games = list(filter(valid_game, parsed_games))
+        joiner_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence")
+        platform_sequence_number, genre_sequence_number = joiner_sequence_number + 1, joiner_sequence_number + 2
+
         msg = {
             "petition_id": self._petition_id,
             "type": "games",
             "games": list(map(joiner_game, filtered_games)),
-            "sequence": self._current_sequence[self._petition_id],
+            "sequence": joiner_sequence_number,
         }
         joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
-        self._processed[joiner_key] += 1
-        self._current_sequence[self._petition_id] += 1
 
         # To filters
         # Platform
-        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
+        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": platform_sequence_number,}
         platform_key = self.platform_exchange.send_message(json.dumps(msg))
-        self._platform_forward[platform_key] += 1
-        self._current_sequence[self._petition_id] += 1
         # Genre
-        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
+        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": genre_sequence_number,}
         genre_key = self.genre_exchange.send_message(json.dumps(msg))
-        self._genre_forward[genre_key] += 1
-        self._current_sequence[self._petition_id] += 1
 
+        self.storage.update_adhoc_status(
+            self._petition_id,
+            {
+                "msg_sequence": genre_sequence_number + 1,
+                "joiner_forward": {joiner_key: self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={}).get(joiner_key, 0) + 1},
+                "platform_forward": {platform_key: self.storage.get_adhoc_status(self._petition_id, "platform_forward", default={}).get(platform_key, 0) + 1},
+                "genre_forward": {genre_key: self.storage.get_adhoc_status(self._petition_id, "genre_forward", default={}).get(genre_key, 0) + 1}
+            }
+        )
+        self.storage.store()
 
     def __notify_games_end(self):
-        if self._finished_games:
+        if self.storage.get_adhoc_status(self._petition_id, "finished_games", raise_on_key_error=True):
             return
+        platform_forward = self.storage.get_adhoc_status(self._petition_id, "platform_forward", default={})
+        genre_forward = self.storage.get_adhoc_status(self._petition_id, "genre_forward", default={})
+        current_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence", raise_on_key_error=True)
         for exchange, processed, check_year in [
-            (self.platform_exchange, self._platform_forward, False),
-            (self.genre_exchange, self._genre_forward, True),
+            (self.platform_exchange, platform_forward, False),
+            (self.genre_exchange, genre_forward, True),
         ]:
             msgs = {}
             for key in exchange._routing_keys():
                 msgs[key] = {
                     "petition_id":self._petition_id,
-                    "processed_records":processed[key],
+                    "processed_records":processed.get(key, 0),
                     "type":"END",
-                    "sequence":self._current_sequence[self._petition_id],
+                    "sequence": current_sequence_number,
                 }
-                self._current_sequence[self._petition_id] += 1
+                current_sequence_number += 1
             for key in msgs.keys():
                 end_msg = msgs[key]
                 if check_year:
                     end_msg["check_year"] = True
                 msgs[key] = json.dumps(end_msg)
             exchange.send_messages(msgs)
-        self._finished_games = True
+
+        self.storage.update_adhoc_status(self._petition_id, {
+            "finished_games": True,
+            "msg_sequence": current_sequence_number,
+        })
+        self.storage.store()
 
     def __handle_reviews_batch(self, reviews_batch):
         self.__notify_games_end()
+        current_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence", raise_on_key_error=True)
         parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
         filtered_reviews = filter(valid_review, parsed_reviews)
         msg = {
             "petition_id": self._petition_id,
             "type": "reviews",
             "reviews": list(map(joiner_review, filtered_reviews)),
-            "sequence": self._current_sequence[self._petition_id],
+            "sequence": current_sequence_number,
         }
         key = self.joiner_exchange.send_message(json.dumps(msg))
-        self._current_sequence[self._petition_id] += 1
-        self._processed[key] += 1
+
+        self.storage.update_adhoc_status(self._petition_id, {
+            "joiner_forward": {key: self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={}).get(key, 0) + 1},
+            "msg_sequence": current_sequence_number + 1,
+        })
+        self.storage.store()
 
     def __handle_end(self, _):
+        processed = self.storage.get_adhoc_status(self._petition_id, "joiner_forward", default={})
+        current_sequence_number = self.storage.get_adhoc_status(self._petition_id, "msg_sequence", raise_on_key_error=True)
         for i in range(1, self._joiners_amount + 1):
             # TODO: change & unhardcode
-            processed = self._processed[str(i)] + self._processed['games']
+            processed = processed[f"joiner_{i}"] + processed['games']
             self.joiner_exchange.send_message(
                 json.dumps({
                     "petition_id": self._petition_id,
                     "type": "end",
                     "processed_records": processed,
-                    "sequence": self._current_sequence[self._petition_id],
+                    "sequence": current_sequence_number
                 }),
                 routing_key=str(i),
             )
-            self._current_sequence[self._petition_id] += 1
-        self._send_finished = True
+            current_sequence_number += 1
+        self.storage.update_adhoc_status(self._petition_id, {
+            "msg_sequence": current_sequence_number,
+            "send_finished": True
+        })
+        self.storage.store()
 
     def __handle_batch_chunk(
         self, msg: list, apply_fn
@@ -259,7 +274,10 @@ class Server:
                         ResultMessage().encode(result=result)
                     )
                     if result["end"]:
-                        self._expected_results.remove(result["query"])
+                        expected_results = self.storage.get_adhoc_status(self._petition_id, "expected_results", raise_on_key_error=True)
+                        expected_results.remove(result["query"])
+                        self.storage.update_adhoc_status(self._petition_id, {"expected_results": expected_results})
+                        self.storage.store()
                 except Exception as e:
                     logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
         except OSError as e:
@@ -269,16 +287,20 @@ class Server:
             return
 
     def __reset_state(self, msg):
-        self._send_finished = False
-        self._finished_games = False
-        self._processed = defaultdict(int)
-        self._platform_forward = defaultdict(int)
-        self._genre_forward = defaultdict(int)
-        self._expected_results = self.__expected_results()
-        self._await_client = False
+        status_update = {
+            "msg_sequence": 1,
+            "send_finished":False,
+            "finished_games":False,
+            "await_client":False,
+            "client_closed": False,
+            "expected_results":self.__expected_results()
+        }
+        self.storage.update_adhoc_status(self._petition_id, status_update)
+        self.storage.store()
 
     def __close(self, msg):
-        self._client_closed = True
+        self.storage.update_adhoc_status(self._petition_id, {"client_closed": True})
+        self.storage.store()
 
     def __handle_client_connection(self, client_sock: socket.socket):
         """
@@ -304,31 +326,31 @@ class Server:
             routing_keys=[str(self._petition_id)],
             queue_name=f"results_{self._petition_id}",
         )
-        self._current_sequence[self._petition_id] = 1
+        self.__reset_state(None)
         self._client_sock = client_sock
         try:
             self._client_sock.settimeout(2.0)
-            while not self._shutdown_flag.value and not self._send_finished:
+            while not self._shutdown_flag.value and not self.storage.get_adhoc_status(self._petition_id, "send_finished"):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and self._expected_results:
+            while not self._shutdown_flag.value and self.storage.get_adhoc_status(self._petition_id, "expected_results"):
                 self.__poll_results()
-            while not self._shutdown_flag.value and self._await_client and not self._client_closed:
+            while not self._shutdown_flag.value and self.storage.get_adhoc_status(self._petition_id, "await_client") and not self.storage.get_adhoc_status(self._petition_id, "client_closed"):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and not self._send_finished and not self._client_closed:
+            while not self._shutdown_flag.value and not self.storage.get_adhoc_status(self._petition_id, "send_finished") and not self.storage.get_adhoc_status(self._petition_id, "client_closed"):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and self._expected_results and not self._client_closed:
+            while not self._shutdown_flag.value and self.storage.get_adhoc_status(self._petition_id, "expected_results") and not self.storage.get_adhoc_status(self._petition_id, "client_closed"):
                 self.__poll_results()
         except OSError as e:
             logging.info(f'action: apuesta_almacenada | result: fail | error: {e}')

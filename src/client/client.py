@@ -173,9 +173,6 @@ class Client:
             logging.info(f"Connecting to {self._config.server_ip}:{self._config.server_port}")
             logging.info("Connected to the server.")
             self.send_files_and_wait_result()
-            if self._config.send_twice:
-                self.send_new_request()
-                self.send_files_and_wait_result()
             self.send_close()
         except ConnectionError as e:
             logging.error(f"Failed to connect to server: {e}")
