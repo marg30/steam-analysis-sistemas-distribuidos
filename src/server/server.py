@@ -62,8 +62,8 @@ class Server:
         self._client_sock = None
 
         # Incomplete Chunks
-        self._game_accumulator = None # TODO: remove
-        self._review_accumulator = None # TODO: remove
+        self._game_accumulator = None
+        self._review_accumulator = None
         
         # Joiners
         self._joiners_amount = config.joiners_amount
