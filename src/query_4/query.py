@@ -60,6 +60,10 @@ class EnglishNegativeReviewsAccumulator:
 
     def __check_finished(self, petition_id):
         meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
+        logging.info("Checking if petition %s is finished", petition_id)
+        logging.info("Ends received: %s", meta_data.ends_received)
+        logging.info("Processed: %s", meta_data.processed)
+        logging.info("To process: %s", meta_data.to_process)
         if meta_data.ends_received < self._pre_amount:
             return False
         return meta_data.processed >= meta_data.to_process
@@ -110,7 +114,8 @@ class EnglishNegativeReviewsAccumulator:
             logging.info("Rolling back metadata")
             self._meta_data_storage.update_with_end_information(petition_id, to_process=(-msg_dict["processed_records"]), ends_received=-1)
         else:
-            logging.info("Rolling back storage")
+            logging.info("Rolling back storage and metadata")
+            self._meta_data_storage.decrease_processed(petition_id)
             app_ids = list(set([review["app_id"] for review in msg_dict["reviews"]]))
             for app_id in app_ids:
                 game = self._storage.get_game(petition_id, app_id)
@@ -135,9 +140,9 @@ class EnglishNegativeReviewsAccumulator:
         elif status == ProcessState.RESULTS_STORED:
             logging.info(f"Repeated message for petition {petition_id} and sequence {sequence} was stored")
             # Step 2: Send if necessary and check if petition is finished
-            self._send_games(petition_id, msg_dict["reviews"])
+            if not is_end:
+                self._send_games(petition_id, msg_dict["reviews"])
             self.__handle_finish(petition_id)
-            self._meta_data_storage.increase_processed(petition_id)
             self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.FINISHED)
             self._meta_data_storage.store()
             return
@@ -145,6 +150,8 @@ class EnglishNegativeReviewsAccumulator:
         # Step 1: Metadata store
         if is_end:
             self._meta_data_storage.update_with_end_information(petition_id, to_process=msg_dict["processed_records"])
+        else:
+            self._meta_data_storage.increase_processed(petition_id)
         self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.METADATA_STORED)
         self._meta_data_storage.store()
 
@@ -157,7 +164,6 @@ class EnglishNegativeReviewsAccumulator:
         # Step 3: Send if necessary and check if petition is finished
         if not is_end:
             self._send_games(petition_id, msg_dict["reviews"])
-            self._meta_data_storage.increase_processed(petition_id)
         self.__handle_finish(petition_id)
         self._meta_data_storage.update_status(petition_id, msg_dict["sequence"], ProcessState.FINISHED)
         self._meta_data_storage.store()
