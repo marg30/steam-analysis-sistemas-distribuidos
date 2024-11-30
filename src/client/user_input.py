@@ -13,9 +13,8 @@ def csv_chunk_generator(file_path, max_chunk_size, skip_header=False):
                 batch += row
                 continue
 
-            batch += row[:available_len]
-            batch += SpecialCharset.INCOMPLETE_RECORD.value
+            batch += row
             yield batch
-            batch = row[available_len:]
-        if batch:
-            yield batch
+            batch = ""
+        # if batch:
+        #     yield batch

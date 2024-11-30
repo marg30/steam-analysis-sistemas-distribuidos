@@ -125,13 +125,9 @@ class Filter:
                     else:
                         self._process_data(data)
                         self.storage.increase_processed(self.end_handling_key(data))
-                        self.storage.append_msg(data.get("petition_id", "NOPETITION"), data.get("sequence", "NOSEQUENCE"))
                     self.storage.store()
                 self._clear_finished_petitions()
                 md = self.storage.get_meta_data_for_petition(self.end_handling_key(data))
-                self._log(f"Petition: {data.get('petition_id', 'NOPETITION') if encoded_msg else 'NOPETITION'} - Processed {md.processed}")
-                self._log(f"Petition: {data.get('petition_id', 'NOPETITION') if encoded_msg else 'NOPETITION'} - Messages {md.messages}")
-                self._log(f"Petition: {data.get('petition_id', 'NOPETITION') if encoded_msg else 'NOPETITION'} - Len(Meesages) {len(md.messages)}")
         self._log("Filter terminated.")
         self.close()
 
