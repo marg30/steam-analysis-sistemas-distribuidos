@@ -10,6 +10,8 @@ class Platforms(Storageable):
     windows: int = 0
     mac: int = 0
     linux: int = 0
+    last_modified_by: str = None
+    previous_modified_by: str = None
 
     dict = asdict
 
@@ -26,6 +28,12 @@ class Platforms(Storageable):
         platforms = self.dict()
         for key in platforms_dict.keys():
             platforms[key] = platforms.get(key, 0) + platforms_dict[key]
+        return Platforms(**platforms)
+
+    def decrease(self, platforms_dict) -> "Platforms":
+        platforms = self.dict()
+        for key in platforms_dict.keys():
+            platforms[key] = platforms.get(key, 0) - platforms_dict[key]
         return Platforms(**platforms)
 
 
@@ -46,9 +54,19 @@ class PlatformsStorage(Storage):
     def get_platforms(self, petition_id) -> Platforms:
         return self.get(PlatformsStorageKeys.from_petition_id(petition_id))
 
-    def bump_platforms(self, petition_id, platforms_dicts) -> Platforms:
+    def bump_platforms(self, petition_id, platforms_dicts, last_modified_by) -> Platforms:
         platforms: Platforms = self.get_platforms(petition_id)
         updated_platforms = platforms.bump(platforms_dicts)
+        updated_platforms.previous_modified_by = platforms.last_modified_by
+        updated_platforms.last_modified_by = last_modified_by
+        super().save(PlatformsStorageKeys.from_petition_id(petition_id), updated_platforms)
+        return updated_platforms
+
+    def decrease_platforms(self, petition_id, platforms_dicts) -> Platforms:
+        platforms: Platforms = self.get_platforms(petition_id)
+        updated_platforms = platforms.decrease(platforms_dicts)
+        updated_platforms.last_modified_by = platforms.previous_modified_by
+        updated_platforms.previous_modified_by = None
         super().save(PlatformsStorageKeys.from_petition_id(petition_id), updated_platforms)
         return updated_platforms
 

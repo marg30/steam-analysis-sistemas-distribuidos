@@ -10,6 +10,8 @@ class Game(Storageable):
     app_id: int
     app_name: str
     metric: int
+    last_modified_by: str = 0
+    previous_modified_by: str = 0
 
     dict = asdict
 
@@ -44,9 +46,9 @@ class GameStorage(Storage):
     def __init__(self, storage_path: Path):
         super().__init__(storage_path, Game.from_bytes)
 
-    def get_game(self, data: dict) -> Game:
+    def get_game(self, petition_id: int, data: dict) -> Game:
         """Retrieve the GamePlaytime object for a specific id."""
-        return self.get(GameStorageKeys.from_raw_data(data))
+        return self.get(GameStorageKeys.from_raw_data(petition_id, data))
     
     def get_games(self, petition_id: int) -> list:
         """Retrieve the GamePlaytime objects for a specific petition_id."""
@@ -56,6 +58,10 @@ class GameStorage(Storage):
         """Save the game playtime metric."""
         game = Game(**data)
         self.save(GameStorageKeys.from_raw_data(petition_id, data), game)
+
+    def save_game(self, data: dict, game: Game):
+        """Save a GamePlaytime object."""
+        self.save(GameStorageKeys.from_raw_data(data), game)
 
     def get_highest_playtime_games(self, petition_id, top_n: int) -> list:
         """Retrieve the top N games with the highest playtime."""

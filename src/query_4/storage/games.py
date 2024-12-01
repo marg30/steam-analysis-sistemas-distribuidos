@@ -11,6 +11,8 @@ class Game(Storageable):
     app_name: str
     number_reviews: int = 0
     sent: bool = False
+    last_modified_by: str = None
+    previous_modified_by: str = None
 
     dict = asdict
 
@@ -32,6 +34,18 @@ class Game(Storageable):
     
     def add_review(self) -> "Game":
         self.number_reviews += 1
+        return self
+
+    def add_reviews(self, reviews: int) -> "Game":
+        self.number_reviews += reviews
+        return self
+
+    def remove_review(self) -> "Game":
+        self.number_reviews -= 1
+        return self
+
+    def remove_reviews(self, reviews: int) -> "Game":
+        self.number_reviews -= reviews
         return self
 
 @dataclass
@@ -58,9 +72,11 @@ class GameStorage(Storage):
         """Retrieve the Game object for a specific id."""
         return self.get(GameStorageKeys.from_app_id(petition_id, app_id))
 
-    def save_game(self, petition_id: int, game: Game):
+    def save_game(self, petition_id: int, game: Game, last_modified_by: int):
         """Save a Game object in storage."""
         key = GameStorageKeys.from_app_id(petition_id, game.app_id)
+        game.previous_modified_by = game.last_modified_by
+        game.last_modified_by = last_modified_by
         self.save(key, game)
 
     def clear(self, petition_id: int):

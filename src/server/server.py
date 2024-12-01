@@ -1,4 +1,3 @@
-from collections import defaultdict
 import csv
 import json
 import socket
@@ -19,6 +18,7 @@ from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
+from common.storage.meta_data_storage import MetaDataStorage
 
 
 csv.field_size_limit(sys.maxsize)
@@ -34,7 +34,18 @@ def msg_sharding(consumers_amount, msg):
     Returns 'games' topic if it's a game message
     and shards reviews using msg contents.
     """
-    return str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
+    return "joiner_"+str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
+
+class MDKeys(enum.Enum):
+    msg_sequence="msg_sequence"
+    send_finished="send_finished"
+    finished_games="finished_games"
+    await_client="await_client"
+    client_closed="client_closed"
+    expected_results="expected_results"
+    joiner_forward="joiner_forward"
+    platform_forward="platform_forward"
+    genre_forward="genre_forward"
 
 
 class Server:
@@ -47,7 +58,8 @@ class Server:
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._processes = []
         self._shutdown_flag = Manager().Value('i', 0)
-        self._current_sequence = Manager().dict()
+
+        self.storage = MetaDataStorage()
         self._handlers = {
             MessageTypes.Announce.value: self.__handle_annouce,
             MessageTypes.GamesChunk.value: self.__handle_games_chunk,
@@ -58,11 +70,6 @@ class Server:
         }
         self._petition_id = 0
         self._client_sock = None
-        self._finished_games = False
-        self._send_finished = False
-        self._await_client = True
-        self._client_closed = False
-        self._expected_results = self.__expected_results()
 
         # Incomplete Chunks
         self._game_accumulator = None
@@ -72,17 +79,14 @@ class Server:
         self._joiners_amount = config.joiners_amount
         self.joiner_exchange = None
         self._sharding = lambda message: msg_sharding(config.joiners_amount, message)
-        self._processed = defaultdict(int)
 
         # Platforms Filter
         self.platform_exchange = None
         self._platform_filter_amount = config.platform_filter_amount
-        self._platform_forward = defaultdict(int)
 
         # Genre Filter
         self.genre_exchange = None
         self._genre_filter_amount = config.genre_filter_amount
-        self._genre_forward = defaultdict(int)
 
     def __expected_results(self):
         return [
@@ -125,80 +129,97 @@ class Server:
         )
 
     def __handle_games_batch(self, games_batch):
-        parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
-        filtered_games = list(filter(valid_game, parsed_games))
-        msg = {
-            "petition_id": self._petition_id,
-            "type": "games",
-            "games": list(map(joiner_game, filtered_games)),
-            "sequence": self._current_sequence[self._petition_id],
-        }
-        joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
-        self._processed[joiner_key] += 1
+        with self.storage.get(self._petition_id) as metadata:
+            parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
+            filtered_games = list(filter(valid_game, parsed_games))
+            joiner_sequence_number = metadata["msg_sequence"]
+            platform_sequence_number, genre_sequence_number = joiner_sequence_number + 1, joiner_sequence_number + 2
 
-        # To filters
-        # Platform
-        msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
-        platform_key = self.platform_exchange.send_message(json.dumps(msg))
-        self._platform_forward[platform_key] += 1
-        # Genre
-        msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": self._current_sequence[self._petition_id],}
-        genre_key = self.genre_exchange.send_message(json.dumps(msg))
-        self._genre_forward[genre_key] += 1
-        self._current_sequence[self._petition_id] += 1
+            msg = {
+                "petition_id": self._petition_id,
+                "type": "games",
+                "games": list(map(joiner_game, filtered_games)),
+                "sequence": joiner_sequence_number,
+            }
+            joiner_key = self.joiner_exchange.send_message(json.dumps(msg), routing_key="games")
 
+            # To filters
+            # Platform
+            msg = {"petition_id": self._petition_id, "type": "platform_games", "games": list(map(platform_game, filtered_games)), "sequence": platform_sequence_number,}
+            platform_key = self.platform_exchange.send_message(json.dumps(msg))
+            # Genre
+            msg = {"petition_id": self._petition_id, "type": "genre_games", "games": list(map(genre_game, filtered_games)), "sequence": genre_sequence_number,}
+            genre_key = self.genre_exchange.send_message(json.dumps(msg))
+
+            metadata[MDKeys.msg_sequence.value] = genre_sequence_number + 1
+            metadata[MDKeys.joiner_forward.value][joiner_key] = metadata[MDKeys.joiner_forward.value].get(joiner_key, 0) + 1
+            metadata[MDKeys.platform_forward.value][platform_key] = metadata[MDKeys.platform_forward.value].get(platform_key, 0) + 1
+            metadata[MDKeys.genre_forward.value][genre_key] = metadata[MDKeys.genre_forward.value].get(genre_key, 0) + 1
 
     def __notify_games_end(self):
-        if self._finished_games:
+        if self.storage.get(self._petition_id).state[MDKeys.finished_games.value]:
             return
-        for exchange, processed, check_year in [
-            (self.platform_exchange, self._platform_forward, False),
-            (self.genre_exchange, self._genre_forward, True),
-        ]:
-            msgs = {key: {
-                    "petition_id":self._petition_id,
-                    "processed_records":processed[key],
-                    "type":"END",
-                    "sequence":self._current_sequence[self._petition_id],
-                } for key in exchange._routing_keys()}
-            for key in msgs.keys():
-                end_msg = msgs[key]
-                if check_year:
-                    end_msg["check_year"] = True
-                msgs[key] = json.dumps(end_msg)
-            exchange.send_messages(msgs)
-        self._current_sequence[self._petition_id] += 1
-        self._finished_games = True
+        with self.storage.get(self._petition_id) as metadata:
+            platform_forward: dict = metadata[MDKeys.platform_forward.value]
+            genre_forward: dict = metadata[MDKeys.genre_forward.value]
+            current_sequence_number: int = metadata[MDKeys.msg_sequence.value]
+            for exchange, processed, check_year in [
+                (self.platform_exchange, platform_forward, False),
+                (self.genre_exchange, genre_forward, True),
+            ]:
+                msgs = {}
+                for key in exchange._routing_keys():
+                    msgs[key] = {
+                        "petition_id":self._petition_id,
+                        "processed_records":processed.get(key, 0),
+                        "type":"END",
+                        "sequence": current_sequence_number,
+                    }
+                    current_sequence_number += 1
+                for key in msgs.keys():
+                    end_msg = msgs[key]
+                    if check_year:
+                        end_msg["check_year"] = True
+                    msgs[key] = json.dumps(end_msg)
+                exchange.send_messages(msgs)
+            metadata[MDKeys.finished_games.value] = True
+            metadata[MDKeys.msg_sequence.value] = current_sequence_number
 
     def __handle_reviews_batch(self, reviews_batch):
         self.__notify_games_end()
-        parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
-        filtered_reviews = filter(valid_review, parsed_reviews)
-        msg = {
-            "petition_id": self._petition_id,
-            "type": "reviews",
-            "reviews": list(map(joiner_review, filtered_reviews)),
-            "sequence": self._current_sequence[self._petition_id],
-        }
-        key = self.joiner_exchange.send_message(json.dumps(msg))
-        self._current_sequence[self._petition_id] += 1
-        self._processed[key] += 1
+        with self.storage.get(self._petition_id) as metadata:
+            current_sequence_number: int = metadata[MDKeys.msg_sequence.value]
+            parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
+            filtered_reviews = filter(valid_review, parsed_reviews)
+            msg = {
+                "petition_id": self._petition_id,
+                "type": "reviews",
+                "reviews": list(map(joiner_review, filtered_reviews)),
+                "sequence": current_sequence_number,
+            }
+            key = self.joiner_exchange.send_message(json.dumps(msg))
+            metadata[MDKeys.joiner_forward.value][key] = metadata[MDKeys.joiner_forward.value].get(key, 0) + 1
+            metadata[MDKeys.msg_sequence.value] = current_sequence_number + 1
 
     def __handle_end(self, _):
-        for i in range(1, self._joiners_amount + 1):
-            # TODO: change & unhardcode
-            processed = self._processed[str(i)] + self._processed['games']
-            self.joiner_exchange.send_message(
-                json.dumps({
-                    "petition_id": self._petition_id,
-                    "type": "end",
-                    "processed_records": processed,
-                    "sequence": self._current_sequence[self._petition_id],
-                }),
-                routing_key=str(i),
-            )
-        self._current_sequence[self._petition_id] += 1
-        self._send_finished = True
+        with self.storage.get(self._petition_id) as metadata:
+            processed_count = metadata[MDKeys.joiner_forward.value]
+            current_sequence_number: int = metadata[MDKeys.msg_sequence.value]
+            for i in range(1, self._joiners_amount + 1):
+                # TODO: change & unhardcode
+                processed = processed_count[f"joiner_{i}"] + processed_count['games']
+                self.joiner_exchange.send_message(
+                    json.dumps({
+                        "petition_id": self._petition_id,
+                        "type": "end",
+                        "processed_records": processed,
+                        "sequence": current_sequence_number
+                    }),
+                    routing_key=str(i),
+                )
+                current_sequence_number += 1
+            metadata[MDKeys.msg_sequence.value] = current_sequence_number
+            metadata[MDKeys.send_finished.value] = True
 
     def __handle_batch_chunk(
         self, msg: list, apply_fn
@@ -250,7 +271,9 @@ class Server:
                         ResultMessage().encode(result=result)
                     )
                     if result["end"]:
-                        self._expected_results.remove(result["query"])
+                        with self.storage.get(self._petition_id) as metadata:
+                            if result["query"] in metadata[MDKeys.expected_results.value]:
+                                metadata[MDKeys.expected_results.value].remove(result["query"])
                 except Exception as e:
                     logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
         except OSError as e:
@@ -260,16 +283,20 @@ class Server:
             return
 
     def __reset_state(self, msg):
-        self._send_finished = False
-        self._finished_games = False
-        self._processed = defaultdict(int)
-        self._platform_forward = defaultdict(int)
-        self._genre_forward = defaultdict(int)
-        self._expected_results = self.__expected_results()
-        self._await_client = False
+        with self.storage.get(self._petition_id) as metadata:
+            metadata[MDKeys.msg_sequence.value] = 1
+            metadata[MDKeys.send_finished.value] = False
+            metadata[MDKeys.finished_games.value] = False
+            metadata[MDKeys.await_client.value] = False
+            metadata[MDKeys.client_closed.value] = False
+            metadata[MDKeys.expected_results.value] = self.__expected_results()
+            metadata[MDKeys.joiner_forward.value] = {}
+            metadata[MDKeys.platform_forward.value] = {}
+            metadata[MDKeys.genre_forward.value] = {}
 
     def __close(self, msg):
-        self._client_closed = True
+        with self.storage.get(self._petition_id) as metadata:
+         metadata[MDKeys.client_closed.value] = True
 
     def __handle_client_connection(self, client_sock: socket.socket):
         """
@@ -295,31 +322,49 @@ class Server:
             routing_keys=[str(self._petition_id)],
             queue_name=f"results_{self._petition_id}",
         )
-        self._current_sequence[self._petition_id] = 1
+        self.__reset_state(None)
         self._client_sock = client_sock
         try:
             self._client_sock.settimeout(2.0)
-            while not self._shutdown_flag.value and not self._send_finished:
+            while (
+                not self._shutdown_flag.value 
+                and not self.storage.get(self._petition_id).state["send_finished"]
+            ):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and self._expected_results:
+            while (
+                not self._shutdown_flag.value
+                and self.storage.get(self._petition_id).state["expected_results"]
+            ):
                 self.__poll_results()
-            while not self._shutdown_flag.value and self._await_client and not self._client_closed:
+            while (
+                not self._shutdown_flag.value
+                and self.storage.get(self._petition_id).state["await_client"]
+                and not self.storage.get(self._petition_id).state["client_closed"]
+            ):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and not self._send_finished and not self._client_closed:
+            while (
+                not self._shutdown_flag.value
+                and not self.storage.get(self._petition_id).state["send_finished"]
+                and not self.storage.get(self._petition_id).state["client_closed"]
+            ):
                 try:
                     msg = Protocol.recv(self._client_sock)
                     self.__handle_message(msg)
                 except socket.timeout:
                     continue
-            while not self._shutdown_flag.value and self._expected_results and not self._client_closed:
+            while (
+                not self._shutdown_flag.value
+                and self.storage.get(self._petition_id).state["expected_results"]
+                and not self.storage.get(self._petition_id).state["client_closed"]
+            ):
                 self.__poll_results()
         except OSError as e:
             logging.info(f'action: apuesta_almacenada | result: fail | error: {e}')

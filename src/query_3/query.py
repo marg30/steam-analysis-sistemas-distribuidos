@@ -1,7 +1,7 @@
+from enum import Enum
 import json
 import signal
 import logging
-from collections import defaultdict
 from pathlib import Path
 from mom.mom_queue import MOMQueue
 from mom.mom_exchange import MOMExchange
@@ -9,6 +9,13 @@ from storage.games import GameStorage
 from common.storage.meta_data_storage import MetaDataStorage
 
 QUERY_NAME = "Query3 - Top 5 Positive Indie Games"
+
+class MDKeys(str, Enum):
+    PROCESSED = "processed"
+    TO_PROCESS = "to_process"
+    ENDS_RECEIVED = "ends_received"
+    UNIQUE_ENDS_RECEIVED = "unique_ends_received"
+    TO_FORWARD = "to_forward"
 
 class TopReviewsAccumulator:
 
@@ -34,42 +41,44 @@ class TopReviewsAccumulator:
         self.output_queue.close()
         self._run = False
 
-    def __check_finished(self, petition_id):
-        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
-        if meta_data.ends_received < self._pre_amount:
+    def __check_finished(self, metadata):
+        if metadata.get("ends_received", 0) < self._pre_amount:
             return False
-        return meta_data.processed >= meta_data.to_process
+        return metadata["processed"] >= metadata["to_process"]
 
     def __handle_finish(self, petition_id):
-        finished = self.__check_finished(petition_id)
-        if not finished:
-            return
-        results = self._storage.get_most_reviews_games(petition_id, self.top_number)
-        data = {
-            "query": QUERY_NAME,
-            "petition_id": petition_id,
-            "end": True,
-            "results": [game.app_name for game in results],
-        }
-        self.output_queue.send_message(json.dumps(data))
-        logging.info("Finished processing petition %s", petition_id)
-        self._storage.clear(petition_id)
-        self._meta_data_storage.clear_petition(petition_id)
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            if not self.__check_finished(meta_data):
+                return
+            results = self._storage.get_most_reviews_games(petition_id, self.top_number)
+            data = {
+                "query": QUERY_NAME,
+                "petition_id": petition_id,
+                "end": True,
+                "results": [game.app_name for game in results],
+            }
+            self.output_queue.send_message(json.dumps(data))
+            logging.info("Finished processing petition %s", petition_id)
+            self._storage.clear(petition_id)
 
-    def __handle_end(self, petition_id, n):
-        self._meta_data_storage.update_with_end_information(petition_id, n)
+    def __handle_end(self, petition_id, sequence, n):
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
+            meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + n
+            meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
         self.__handle_finish(petition_id)
 
     def __handle(self, msg_dict):
         """Process a game message and update storage."""
         petition_id = str(msg_dict.pop("petition_id"))
+        sequence = str(msg_dict.pop("sequence"))
         if "type" in msg_dict and msg_dict["type"] == "END":
-            self.__handle_end(petition_id, msg_dict["processed_records"])
-            return
-
-        # Update the game reviews in storage
-        self._storage.save_game_data(petition_id, msg_dict["data"])
-        self._meta_data_storage.increase_processed(petition_id)
+            self.__handle_end(petition_id, sequence, msg_dict["processed_records"])
+        else:
+            # Update the game reviews in storage
+            self._storage.save_game_data(petition_id, msg_dict["data"])
+            with self._meta_data_storage.get(petition_id) as meta_data:
+                meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
 
     def run(self):
         """Start processing messages from the input queue."""

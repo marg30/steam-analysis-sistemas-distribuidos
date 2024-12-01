@@ -1,4 +1,4 @@
-from collections import defaultdict
+from enum import Enum
 import json
 import signal
 import logging
@@ -7,9 +7,18 @@ from config import Query2Config
 from mom.mom_exchange import SuscriberExchange, PublisherExchange
 from storage.games import GameStorage
 from common.storage.meta_data_storage import MetaDataStorage
+from common.state import ProcessState
 
 TOP_NUMBER = 10
 QUERY_NAME = "Query2 - Top 10 Playtime"
+
+class MDKeys(str, Enum):
+    PROCESSED = "processed"
+    TO_PROCESS = "to_process"
+    ENDS_RECEIVED = "ends_received"
+    UNIQUE_ENDS_RECEIVED = "unique_ends_received"
+    TO_FORWARD = "to_forward"
+    MSG_STATUS = "msg_status"
 
 class Top10PlaytimeQuery:
 
@@ -28,7 +37,7 @@ class Top10PlaytimeQuery:
         self._storage = GameStorage(Path("/data"))
         signal.signal(signal.SIGTERM, self.__handle_sigterm)
         self._expected_ends = config.pre_amount
-        self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
+        self._meta_data_storage = MetaDataStorage()
 
 
     def __handle_sigterm(self, signum, frame):
@@ -37,48 +46,81 @@ class Top10PlaytimeQuery:
         self.output_queue.close()
         self._run = False
 
-    def __check_finished(self, petition_id):
-        logging.info("Checking if petition %s is finished", petition_id)
-        meta_data = self._meta_data_storage.get_meta_data_for_petition(petition_id)
-        if meta_data.ends_received < self._pre_amount:
+    def __check_finished(self, metadata):
+        if metadata.get("ends_received", 0) < self._pre_amount:
             return False
-        return meta_data.processed >= meta_data.to_process
+        return metadata["processed"] >= metadata["to_process"]
 
 
-    def __handle_finish(self, petition_id):
-        finished = self.__check_finished(petition_id)
-        if not finished:
-            logging.info("Petition %s is not finished yet", petition_id)
-            return
-        results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
-        data = {
-            "query": QUERY_NAME,
-            "petition_id": petition_id,
-            "end": True,
-            "results": [game.app_name for game in results],
-        }
-        self.output_queue.send_message(json.dumps(data))
-        logging.info("Finished processing petition %s", petition_id)
-        self._storage.clear(petition_id)
-        self._meta_data_storage.clear_petition(petition_id)
-
-
-    def _handle_end_message(self, data):
-        logging.info("Handling end message: %s", data)
-        petition_id = data["petition_id"]
-        self._meta_data_storage.update_with_end_information(petition_id, data["processed_records"])
-        self.__handle_finish(petition_id)
+    def __handle_finish(self, petition_id, sequence):
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            if not self.__check_finished(meta_data):
+                logging.info("Petition %s is not finished yet", petition_id)
+                return
+            results = self._storage.get_highest_playtime_games(petition_id, TOP_NUMBER)
+            data = {
+                "query": QUERY_NAME,
+                "petition_id": petition_id,
+                "end": True,
+                "results": [game.app_name for game in results],
+            }
+            self.output_queue.send_message(json.dumps(data))
+            logging.info("Finished processing petition %s", petition_id)
+            self._storage.clear(petition_id)
+            meta_data["msg_status"][sequence] = ProcessState.FINISHED
 
     def _process_data(self, data):
-        logging.info("Processing data: %s", data)
         petition_id = str(data.pop("petition_id"))
         for game in data["data"]:
             self._storage.save_game_data(petition_id, {
                 "app_id":game["app_id"],
-                "app_name":game["name"],
-                "metric":game["average_playtime"]
+                "app_name":game["app_name"],
+                "metric":game["metric"]
             })
-        self.__handle_finish(petition_id)
+
+    def _handle(self, data):
+        petition_id = str(data["petition_id"])
+        sequence = str(data["sequence"])
+        is_end = data.get("type") == "END"
+        msg_status = self._meta_data_storage.get(petition_id).state.get(MDKeys.MSG_STATUS.value, {}).get(sequence, ProcessState.NOT_STARTED)
+        if msg_status == ProcessState.FINISHED:
+            logging.info(f"Message {sequence} for petition {petition_id} already processed")
+            return
+        if msg_status == ProcessState.RESULTS_STORED:
+            logging.info(f"Message {sequence} for petition {petition_id} with results already stored")
+            self.__handle_finish(petition_id, sequence)
+            return
+
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            if msg_status == ProcessState.METADATA_STORED:
+                logging.info(f"Message {sequence} for petition {petition_id} with metadata already stored")
+                self._rollback_repeated(petition_id, meta_data, sequence, data, is_end)
+            if is_end:
+                meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
+                meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + data["processed_records"]
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
+            else:
+                meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
+            meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
+
+        if not is_end:
+            self._process_data(data)
+            with self._meta_data_storage.get(petition_id) as meta_data:
+                meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
+
+        self.__handle_finish(petition_id, sequence)
+
+    def _rollback_repeated(self, _petition_id, metadata, sequence, msg_dict, is_end):
+        if is_end:
+            metadata[MDKeys.ENDS_RECEIVED.value] = max(metadata.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
+            metadata[MDKeys.TO_PROCESS.value] = max(metadata.get(MDKeys.TO_PROCESS.value, 0) - msg_dict["processed_records"], 0)
+            current_ends = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
+        else:
+            metadata[MDKeys.PROCESSED.value] = max(metadata.get(MDKeys.PROCESSED.value, 0) - 1, 0)
 
     def run(self):
         """Start processing messages from the input queue."""
@@ -90,11 +132,7 @@ class Top10PlaytimeQuery:
                         continue
                     try:
                         data = json.loads(msg)
-                        if data.get('type') == 'END':
-                            self._handle_end_message(data)
-                        else:
-                            self._meta_data_storage.increase_processed(data['petition_id'])
-                            self._process_data(data)
+                        self._handle(data)
                     except Exception as e:
                         logging.error("Error parsing input message: %s, %s", e, msg, exc_info=True)
             except OSError as e:
