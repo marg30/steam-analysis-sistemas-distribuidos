@@ -1,8 +1,12 @@
 import json
 import logging
 import os
+import time
 
 from pathlib import Path
+
+LAST_UPDATED = "____last_updated"
+STALE_IN_SECONDS = 15 * 60
 
 class MetaData:
 
@@ -21,6 +25,7 @@ class MetaData:
     def __store(self):
         os.makedirs(self.file_path.parent, exist_ok=True)
         tmp_fname = f"{self.file_path}.tmp"
+        self.state[LAST_UPDATED] = time.time()
         with open(tmp_fname, "w") as f:
             json.dump(self.state, f)
         os.replace(tmp_fname, self.file_path)
@@ -47,3 +52,11 @@ class MetaDataStorage:
         if not petition_id in self.loaded_meta_datas:
             self.__load(petition_id)
         return self.loaded_meta_datas[petition_id]
+
+    def clear(self):
+        for metadata_fname in self.base_storage_path.iterdir():
+            try:
+                if time.time() - self.get(metadata_fname).state[LAST_UPDATED] >= STALE_IN_SECONDS:
+                    (self.base_storage_path / metadata_fname).unlink(missing_ok=True)
+            except Exception as e:
+                logging.error(f"Failed to unlink {metadata_fname}. e: {e}")
