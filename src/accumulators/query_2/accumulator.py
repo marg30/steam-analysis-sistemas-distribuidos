@@ -3,7 +3,7 @@ from pathlib import Path
 import heapq
 import json
 from mom.mom_exchange import SuscriberExchange, PublisherExchange
-from base_accumulator import BaseAccumulator
+from base_accumulator import BaseAccumulator, MDKeys
 from storage.top_storage import TopGamesStorage, Game, TopGames
 from common.storage.meta_data_storage import MetaDataStorage
 from common.state import ProcessState
@@ -27,31 +27,29 @@ class TopReviewsAccumulator(BaseAccumulator):
         self._storage = TopGamesStorage(Path("/data"))
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
 
-    def _handle_finish(self, petition_id):
-        finished = self._check_finished(petition_id)
-        if not finished:
-            return
-        top = self._storage.get_top_games(petition_id)
-        games = [g.dict() for g in top.games]
-        self._log(f"Sending top 10 games for petition {petition_id}")
-        self._log(f"Top 10 games: {games}")
-        data = {
-            "petition_id": petition_id,
-            "type": self.output_type,
-            "data": games,
-            "sequence": f"{self.node_id}-1",
-        }
-        self.output_queue.send_message(json.dumps(data))
-        msg = json.dumps({
-            "petition_id": petition_id,
-            "processed_records": 1,
-            "type": "END",
-            "sequence": f"{self.node_id}-2",
-        })
-        self.output_queue.send_message(msg)
-        self._log(f"Finished processing petition {petition_id}")
-        self._storage.empty_key(petition_id)
-        self._meta_data_storage.clear_petition(petition_id)
+    def _handle_finish(self, petition_id, sequence):
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            if not self._check_finished(meta_data):
+                return
+            top = self._storage.get_top_games(petition_id)
+            games = [g.dict() for g in top.games]
+            data = {
+                "petition_id": petition_id,
+                "type": self.output_type,
+                "data": games,
+                "sequence": f"{self.node_id}-1",
+            }
+            self.output_queue.send_message(json.dumps(data))
+            msg = json.dumps({
+                "petition_id": petition_id,
+                "processed_records": 1,
+                "type": "END",
+                "sequence": f"{self.node_id}-2",
+            })
+            self.output_queue.send_message(msg)
+            self._log(f"Finished processing petition {petition_id}")
+            self._storage.empty_key(petition_id)
+            meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.FINISHED
 
 
     def _update_top_games(self, petition_id, sequence, msg_dict):
@@ -71,11 +69,16 @@ class TopReviewsAccumulator(BaseAccumulator):
         self._storage.save_top_games(petition_id, top_10, last_modified_by=sequence)
 
 
-    def _rollback_repeated(self, petition_id, sequence, msg_dict, is_end):
+    def _rollback_repeated(self, petition_id, metadata, sequence, msg_dict, is_end):
         if is_end:
-            self._meta_data_storage.update_with_end_information(petition_id, -msg_dict["processed_records"], ends_received=-1)
+            metadata[MDKeys.ENDS_RECEIVED.value] = max(metadata.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
+            metadata[MDKeys.TO_PROCESS.value] = max(metadata.get(MDKeys.TO_PROCESS.value, 0) - msg_dict["processed_records"], 0)
+            current_ends = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
         else:
-            self._meta_data_storage.decrease_processed(petition_id)
+            metadata[MDKeys.PROCESSED.value] = max(metadata.get(MDKeys.PROCESSED.value, 0) - 1, 0)
             top = self._storage.get_top_games(petition_id)
             if top.last_modified_by == sequence:
                 top.games = top.last_top_games
@@ -87,35 +90,31 @@ class TopReviewsAccumulator(BaseAccumulator):
         petition_id = str(msg_dict.pop("petition_id"))
         sequence = str(msg_dict.pop("sequence"))
         is_end = "type" in msg_dict and msg_dict["type"] == "END"
-        status = self._meta_data_storage.get_status(petition_id, sequence)
+        status = self._meta_data_storage.get(petition_id).state.get("msg_status", {}).get(sequence, ProcessState.NOT_STARTED)
         if status == ProcessState.FINISHED:
             self._log(f"Skipping already finished petition {petition_id}")
             return
-        elif status == ProcessState.METADATA_STORED:
-            self._log(f"Message {sequence} for petition {petition_id} with metadata already stored")
-            self._rollback_repeated(petition_id, sequence, msg_dict, is_end)
-        elif status == ProcessState.RESULTS_STORED:
+        if status == ProcessState.RESULTS_STORED:
             self._log(f"Message {sequence} for petition {petition_id} with results already stored")
-            self._handle_finish(petition_id)
-            self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
-            self._meta_data_storage.store()
+            self._handle_finish(petition_id, sequence)
             return
 
-
-        if is_end:
-            self._meta_data_storage.update_with_end_information(petition_id, msg_dict["processed_records"])
-        else:
-            self._meta_data_storage.increase_processed(petition_id)
-        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.METADATA_STORED)
-        self._meta_data_storage.store()
+        with self._meta_data_storage.get(petition_id) as meta_data:
+            if status == ProcessState.METADATA_STORED:
+                self._log(f"Message {sequence} for petition {petition_id} with metadata already stored")
+                self._rollback_repeated(petition_id, sequence, msg_dict, is_end)
+            if is_end:
+                meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
+                meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
+            else:
+                meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
+            meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
         if not is_end:
             self._update_top_games(petition_id, sequence, msg_dict)
-            self._meta_data_storage.update_status(petition_id, sequence, ProcessState.RESULTS_STORED)
-            self._meta_data_storage.store()
+            with self._meta_data_storage.get(petition_id) as meta_data:
+                meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
 
-        self._handle_finish(petition_id)
-        self._meta_data_storage.update_status(petition_id, sequence, ProcessState.FINISHED)
-        self._meta_data_storage.store()
-
-
+        self._handle_finish(petition_id, sequence)
