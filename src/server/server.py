@@ -30,6 +30,7 @@ class OutputMessageTypes(enum.Enum):
     REVIEW = 1
     END = 2
 
+
 def msg_sharding(consumers_amount, msg):
     """
     Returns 'games' topic if it's a game message
