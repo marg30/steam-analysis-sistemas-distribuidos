@@ -1,8 +1,16 @@
+from enum import Enum
 import signal
 from common.storage.meta_data_storage import MetaDataStorage
 import json
 from pathlib import Path
 import logging
+
+class MDKeys(Enum):
+    processed="processed"
+    to_process="to_process"
+    ends_received="ends_received"
+    to_forward="to_forward"
+    ends_sent="ends_sent"
 
 class Filter:
     def __init__(
@@ -48,7 +56,7 @@ class Filter:
     
     def _ready_to_send_end(self, meta_data, previous_processes):
         return (
-            meta_data['ends_received'] == previous_processes
+            meta_data.get("ends_received", 0) == previous_processes
             and meta_data['processed'] >= meta_data['to_process']
         )
     
@@ -71,7 +79,7 @@ class Filter:
         sequence = str(data["sequence"])
         state["to_process"] = state.get("to_process", 0) + data["processed_records"]
         state["ends_received"] = state.get("ends_received", 0) + 1
-        state["unique_ends_received"] = state.get("unique_ends_received", set()) | {sequence}
+        state["unique_ends_received"] = state.get("unique_ends_received", []) + [sequence]
 
         previous_processes = self._previous_processes(data)
         self._log(
@@ -105,9 +113,6 @@ class Filter:
         """
 
         self._log("Starting filter...")
-        for key in self.storage.meta_data.petitions:
-            self._log(f"Metadata for petition {key}")
-            self._log(self.storage.meta_data.petitions[key].dict())
         while self._run:
             with self.input_source.next() as encoded_msg:
                 if encoded_msg:
@@ -140,6 +145,7 @@ class Filter:
             raise e
         petition_id = self.end_handling_key(data)
         with self.storage.get(petition_id) as state:
+            state["to_forward"] = state.get("to_forward", {})
             state["to_forward"][key] = state["to_forward"].get(key, 0) + 1
 
     def _sharding_fn(self, data, base_topic):
@@ -169,5 +175,6 @@ class Filter:
                 self._log(f"Error sending message: {e} with key {key}")
                 raise e
         with self.storage.get(self.end_handling_key(data)) as state:
+            state["to_forward"] = state.get("to_forward", {})
             for key in forwarded:
                 state["to_forward"][key] = state["to_forward"].get(key, 0) + 1

@@ -73,7 +73,10 @@ class TopReviewsAccumulator(BaseAccumulator):
         if is_end:
             metadata[MDKeys.ENDS_RECEIVED.value] = max(metadata.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
             metadata[MDKeys.TO_PROCESS.value] = max(metadata.get(MDKeys.TO_PROCESS.value, 0) - msg_dict["processed_records"], 0)
-            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) - {sequence}
+            current_ends = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
         else:
             metadata[MDKeys.PROCESSED.value] = max(metadata.get(MDKeys.PROCESSED.value, 0) - 1, 0)
             top = self._storage.get_top_games(petition_id)
@@ -93,7 +96,7 @@ class TopReviewsAccumulator(BaseAccumulator):
             return
         if status == ProcessState.RESULTS_STORED:
             self._log(f"Message {sequence} for petition {petition_id} with results already stored")
-            self._handle_finish(petition_id)
+            self._handle_finish(petition_id, sequence)
             return
 
         with self._meta_data_storage.get(petition_id) as meta_data:
@@ -103,9 +106,10 @@ class TopReviewsAccumulator(BaseAccumulator):
             if is_end:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]
-                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) | {sequence}
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
         if not is_end:
@@ -113,4 +117,4 @@ class TopReviewsAccumulator(BaseAccumulator):
             with self._meta_data_storage.get(petition_id) as meta_data:
                 meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
 
-        self._handle_finish(petition_id)
+        self._handle_finish(petition_id, sequence)

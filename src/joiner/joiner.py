@@ -1,6 +1,7 @@
 """Module that contains the joiner process"""
 import logging
 import json
+import traceback
 from enum import Enum
 
 from common.state import ProcessState
@@ -70,9 +71,8 @@ class Joiner():
                     data = json.loads(encoded_msg)
                     self._handle(data)
                 self.storage.clear()
-                self._clear_finished_petitions()
         except Exception as e:
-            logging.error(f"Error in joiner run loop: {e}")
+            logging.error(f"Error in joiner run loop: {e}, traceback: {traceback.format_exc()}")
         finally:
             self.cleanup()  # Ensure cleanup on exit
             logging.debug("Joiner run loop exited.")
@@ -153,7 +153,8 @@ class Joiner():
 
         with self.storage.get(petition_id) as metadata:
             metadata[MDKeys.processed.value] = metadata.get(MDKeys.processed.value, 0) + 1
-            metadata[MDKeys.to_forward.value] = metadata.get(MDKeys.to_forward.value, 0) + 1
+            metadata[MDKeys.to_forward.value] = metadata.get(MDKeys.to_forward.value, {})
+            metadata[MDKeys.to_forward.value][key] = metadata[MDKeys.to_forward.value].get(key, 0) + 1
             self._check_and_handle_petition_finish(petition_id, sequence)
             metadata[MDKeys.msg_status.value][sequence] = ProcessState.FINISHED
 
@@ -182,6 +183,9 @@ class Joiner():
 
     def _ready_to_send_end(self, petition_id, previous_processes):
         metadata = self.storage.get(petition_id).state
+        logging.info(f"Checking if petition {petition_id} is ready to send end message")
+        logging.info(f"Ends received: {metadata.get(MDKeys.ends_received.value, 0)} - Previous processes: {previous_processes}")
+        logging.info(f"Processed: {metadata.get(MDKeys.processed.value, 0)} - To process: {metadata.get(MDKeys.to_process.value, 0)}")
         return (
             metadata.get(MDKeys.ends_received.value) == previous_processes
             and metadata.get(MDKeys.processed.value) == metadata.get(MDKeys.to_process.value) # TODO : maybe >=

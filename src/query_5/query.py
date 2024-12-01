@@ -43,7 +43,9 @@ class PercentileReviewsAccumulator:
         self.output_queue.close()
 
     def __check_finished(self, meta_data):
-        if meta_data["ends_received"] < self._pre_amount:
+        logging.info("Checking if petition is finished")
+        logging.info(meta_data)
+        if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
         return meta_data["processed"] >= meta_data["to_process"]
 
@@ -72,7 +74,7 @@ class PercentileReviewsAccumulator:
             with self._meta_data_storage.get(petition_id) as meta_data:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]
-                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) | {sequence}
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
         else:
             self._storage.save_game_data(petition_id, msg_dict["data"])
             with self._meta_data_storage.get(petition_id) as meta_data:

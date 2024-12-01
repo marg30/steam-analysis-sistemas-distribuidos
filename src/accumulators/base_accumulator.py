@@ -65,14 +65,14 @@ class BaseAccumulator:
         self._run = False
 
     def _check_finished(self, meta_data):
-        if meta_data["ends_received"] < self._pre_amount:
+        if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
         return meta_data["processed"] >= meta_data["to_process"]
 
 
     def _handle_finish(self, petition_id, sequence):
         with self._meta_data_storage.get(petition_id) as meta_data:
-            if not self._check_finished(petition_id, meta_data):
+            if not self._check_finished(meta_data):
                 return
 
             games = self._storage.get_games(petition_id)
@@ -85,7 +85,8 @@ class BaseAccumulator:
                     "sequence": f"{self.node_id}-{sequence}",
                 }
                 key = self.output_queue.send_message(json.dumps(data))
-                self._meta_data_storage.increase_to_forward(petition_id, key)
+                meta_data["to_forward"] = meta_data.get("to_forward", {})
+                meta_data["to_forward"][key] = meta_data.get("to_forward", {}).get(key, 0)
                 sequence += 1
             msg = json.dumps({
                 "petition_id": petition_id,
@@ -120,7 +121,10 @@ class BaseAccumulator:
         if is_end:
             metadata[MDKeys.ENDS_RECEIVED.value] = max(metadata.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
             metadata[MDKeys.TO_PROCESS.value] = max(metadata.get(MDKeys.TO_PROCESS.value, 0) - msg_dict["processed_records"], 0)
-            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) - {sequence}
+            current_ends = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
         else:
             metadata[MDKeys.PROCESSED.value] = max(metadata.get(MDKeys.PROCESSED.value, 0) - 1, 0)
             key = "reviews" if "reviews" in msg_dict else "games"
@@ -156,9 +160,10 @@ class BaseAccumulator:
             if is_end:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]
-                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) | {sequence}
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
 
