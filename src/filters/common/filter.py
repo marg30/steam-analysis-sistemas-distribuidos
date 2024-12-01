@@ -126,7 +126,6 @@ class Filter:
                             self._handle_end_message(data, state)
                         else:
                             self._process_data(data)
-                            self._log(f"STATE:: {state}")
                             state["processed"] = state.get("processed", 0) + 1
 
             self._clear_finished_petitions()
