@@ -1,3 +1,4 @@
+from functools import partial
 import json
 import logging
 import signal
@@ -32,6 +33,7 @@ class Client:
         self._results = defaultdict(list)
         self._expected_results = RESULTS.copy()
         self._petition_id = None
+        self._sequence_number = 1
         signal.signal(
             signalnum=signal.SIGTERM,
             handler=self.__handle_sigterm
@@ -72,33 +74,44 @@ class Client:
                 logging.error(e, exc_info=True)
                 raise e
 
-    def _send_games(self):
-        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
-        def do_send_games(sequence_number, batch):
-            Protocol.send(self._sock, GamesChunkMessage.encode(sequence_number, batch))
-            logging.info(f"[DEBUG] GAMES RUN: {self._runs}")
+    def send_batch_to_server(self, encoder, sequence_number, batch):
+        Protocol.send(self._sock, encoder.encode(sequence_number, batch))
+        logging.info(f"[{self._petition_id}] Sent: {encoder.__name__}-{sequence_number}")
+        start_time = time.time()
+        while not self._shutdown_flag:
+            if time.time() - start_time > 60:
+                raise RuntimeError("Exceeded ACK wait time.")
+            try:
+                msg = Protocol.recv(self._sock)
+                if Protocol.code(msg) == MessageTypes.Ack.value:
+                    if msg[2] == sequence_number:
+                        logging.info(f"[{self._petition_id}] Server ack for: {encoder.__name__}-{sequence_number}")
+                        break
+                raise RuntimeError(f"Expected ACK for {sequence_number} received: {msg}.")
+            except socket.timeout:
+                continue
 
-        sequence_number, games_chunk = csv_chunk_generator(
+    def _send_games(self):
+        do_send_games = RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)(self.send_batch_to_server)
+        games_batches = csv_chunk_generator(
             self._config.games_path,
             self._config.games_batch_size,
             skip_header=True
         )
-        for batch in games_chunk:
-            do_send_games(sequence_number, batch)
+        for sequence_number, batch in enumerate(games_batches, self._sequence_number):
+            do_send_games(GamesChunkMessage, sequence_number, batch)
+        self._sequence_number = sequence_number + 1
 
     def _send_reviews(self):
-        @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
-        def do_send_reviews(sequence_number, batch):
-            Protocol.send(self._sock, ReviewsChunkMessage.encode(sequence_number, batch))
-            logging.info(f"[DEBUG] REVIEWS RUN: {self._runs}")
-
-        sequence_number, reviews_batches = csv_chunk_generator(
+        do_send_reviews = RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)(self.send_batch_to_server)
+        reviews_batches = csv_chunk_generator(
             self._config.reviews_path,
             self._config.reviews_batch_size,
             skip_header=True
         )
-        for batch in reviews_batches:
-            do_send_reviews(sequence_number, batch)
+        for sequence_number, batch in enumerate(reviews_batches, self._sequence_number):
+            do_send_reviews(ReviewsChunkMessage, sequence_number, batch)
+        self._sequence_number = sequence_number + 1
 
     def _send_end(self):
         @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)

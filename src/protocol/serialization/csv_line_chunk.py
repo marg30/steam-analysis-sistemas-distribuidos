@@ -16,8 +16,8 @@ class CsvChunkMessage(Message):
         serialized_sequence_number = sequence_number.to_bytes(cls.SEQUENCE_NUMBER_LEN, "big")
         serialized_sequence_number_len = len(serialized_sequence_number)
         message_bytes.extend(cls.CODE)
-        message_bytes.extend(serialized_sequence_number)
         message_bytes.extend((serialized_chunk_len + serialized_sequence_number_len).to_bytes(cls.DATA_LEN,"big"))
+        message_bytes.extend(serialized_sequence_number)
         message_bytes.extend(serialized_chunk)
         return message_bytes
 
@@ -36,16 +36,17 @@ class AckMessage(Message):
     SEQUENCE_NUMBER_LEN = 5
 
     @classmethod
-    def encode(cls, sequence_number) -> bytearray:
+    def encode(cls, sequence_number: int) -> bytearray:
         message_bytes = bytearray()
         serialized_sequence_number = sequence_number.to_bytes(cls.SEQUENCE_NUMBER_LEN, "big")
         message_bytes.extend(cls.CODE)
-        message_bytes.extend((5).to_bytes(5,"big"))
+        message_bytes.extend((cls.SEQUENCE_NUMBER_LEN).to_bytes(5,"big"))
         message_bytes.extend(serialized_sequence_number)
+        return message_bytes
 
     @classmethod
     def decode(self, data_bytes) -> int:
-        int.from_bytes(data_bytes, "big", signed=False)
+        return int.from_bytes(data_bytes, "big", signed=False)
 
 class EndMessage(Message):
     CODE = MessageTypes.End.value
