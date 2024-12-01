@@ -37,6 +37,7 @@ def msg_sharding(consumers_amount, msg):
     """
     return "joiner_"+str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
 
+
 class MDKeys(enum.Enum):
     msg_sequence="msg_sequence"
     send_finished="send_finished"
@@ -48,6 +49,7 @@ class MDKeys(enum.Enum):
     platform_forward="platform_forward"
     genre_forward="genre_forward"
     client_msgs="client_msgs"
+
 
 class Server:
     def __init__(self, config: ServerConfig):
