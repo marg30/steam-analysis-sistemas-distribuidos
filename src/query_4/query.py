@@ -95,19 +95,22 @@ class EnglishNegativeReviewsAccumulator:
             game.add_reviews(new_reviews)
             self._storage.save_game(petition_id, game, last_modified_by=sequence)
 
-    def _rollback_repeated(self, petition_id: int, meta_data: dict, msg_dict: dict, is_end: bool = False):
+    def _rollback_repeated(self, petition_id: int, sequence: str, meta_data: dict, msg_dict: dict, is_end: bool = False):
         if is_end:
             logging.info("Rolling back metadata")
             meta_data[MDKeys.ENDS_RECEIVED.value] = max(meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
             meta_data[MDKeys.TO_PROCESS.value] = max(meta_data.get(MDKeys.TO_PROCESS.value, 0) - msg_dict["processed_records"], 0)
-            meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) - {msg_dict["sequence"]}
+            current_ends = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
         else:
             logging.info("Rolling back storage and metadata")
             meta_data[MDKeys.PROCESSED.value] = max(meta_data.get(MDKeys.PROCESSED.value, 0) - 1, 0)
             app_ids = list(set([review["app_id"] for review in msg_dict["reviews"]]))
             for app_id in app_ids:
                 game = self._storage.get_game(petition_id, app_id)
-                if game is not None and game.last_modified_by == msg_dict["sequence"]:
+                if game is not None and game.last_modified_by == sequence:
                     game.remove_reviews(msg_dict["reviews"])
                     self._storage.save_game(petition_id, game, last_modified_by=game.previous_modified_by)
 
@@ -132,11 +135,11 @@ class EnglishNegativeReviewsAccumulator:
         with self._meta_data_storage.get(petition_id) as meta_data:
             if status == ProcessState.METADATA_STORED:
                 logging.info(f"Repeated message for petition {petition_id} and sequence {sequence} was already stored")
-                self._rollback_repeated(petition_id, meta_data, msg_dict, is_end=is_end)
+                self._rollback_repeated(petition_id, sequence, meta_data, msg_dict, is_end=is_end)
             if is_end:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]
-                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) | {sequence}
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
             meta_data.state[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED

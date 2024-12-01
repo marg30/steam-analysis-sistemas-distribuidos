@@ -13,6 +13,8 @@ def main():
         level=config.logging_level,
         datefmt='%Y-%m-%d %H:%M:%S',
     )
+    pika_logger = logging.getLogger("pika")
+    pika_logger.setLevel(logging.ERROR)
     Node(
         config.node_name,
         Server,

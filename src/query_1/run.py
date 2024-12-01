@@ -74,7 +74,10 @@ class Run:
         if is_end:
             metadata[MDKeys.ENDS_RECEIVED.value] = max(metadata.get(MDKeys.ENDS_RECEIVED.value, 0) - 1, 0)
             metadata[MDKeys.TO_PROCESS.value] = max(metadata.get(MDKeys.TO_PROCESS.value, 0) - data["processed_records"], 0)
-            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) - {sequence}
+            current_ends = metadata.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, [])
+            if sequence in current_ends:
+                current_ends.remove(sequence)
+            metadata[MDKeys.UNIQUE_ENDS_RECEIVED.value] = current_ends
         else:
             metadata[MDKeys.PROCESSED.value] = max(metadata.get(MDKeys.PROCESSED.value, 0) - 1, 0)
             platforms = self._storage.get_platforms(petition_id)
@@ -104,7 +107,7 @@ class Run:
             if is_end:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + data["processed_records"]
-                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, set()) | {sequence}
+                meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED

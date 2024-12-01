@@ -1,6 +1,7 @@
 """Module that contains the joiner process"""
 import logging
 import json
+import traceback
 from enum import Enum
 
 from common.state import ProcessState
@@ -70,9 +71,8 @@ class Joiner():
                     data = json.loads(encoded_msg)
                     self._handle(data)
                 self.storage.clear()
-                self._clear_finished_petitions()
         except Exception as e:
-            logging.error(f"Error in joiner run loop: {e}")
+            logging.error(f"Error in joiner run loop: {e}, traceback: {traceback.format_exc()}")
         finally:
             self.cleanup()  # Ensure cleanup on exit
             logging.debug("Joiner run loop exited.")
