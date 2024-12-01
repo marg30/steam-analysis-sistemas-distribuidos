@@ -16,5 +16,5 @@ def csv_chunk_generator(file_path, max_chunk_size, skip_header=False):
             batch += row
             yield batch
             batch = ""
-        # if batch:
-        #     yield batch
+        if batch:
+            yield batch

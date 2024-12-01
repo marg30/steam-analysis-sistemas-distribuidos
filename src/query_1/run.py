@@ -58,11 +58,16 @@ class Run:
         with self._meta_data_storage.get(petition_id) as meta_data:
             if not self.__check_finished(meta_data):
                 return
+            results = self._storage.get_platforms(petition_id)
             data = {
                 "query": QUERY_NAME,
                 "petition_id": petition_id,
                 "end": True,
-                "results": self._storage.get_platforms(petition_id).dict()
+                "results": {
+                    "windows": results.windows,
+                    "mac": results.mac,
+                    "linux": results.linux,
+                }
             }
             self.output_queue.send_message(json.dumps(data))
             logging.info("Finished processing petition %s", petition_id)
