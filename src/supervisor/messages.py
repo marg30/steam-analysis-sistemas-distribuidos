@@ -3,6 +3,8 @@ class MsgBuilder:
     ELECTION = "ELECTION"
     ELECTION_OK = "ELECTION_OK"
     COORDINATOR = "COORDINATOR"
+    RECOVER_NODE = "RECOVER_NODE"
+    RECOVERY_OK = "RECOVERY_OK"
 
     @classmethod
     def election(cls, node_id):
@@ -23,4 +25,21 @@ class MsgBuilder:
         return {
             "msg_type": cls.COORDINATOR,
             "node_id": node_id
+        }
+    
+    @classmethod
+    def recover_node(cls, node_id, node_name, timestamp):
+        return {
+            "msg_type": cls.RECOVER_NODE,
+            "node_id": node_id,
+            "node_to_recover": node_name,
+            "timestamp": timestamp
+        }
+    
+    @classmethod
+    def recovery_ok(cls, node_id, node_name):
+        return {
+            "msg_type": cls.RECOVERY_OK,
+            "node_id": node_id,
+            "node_to_recover": node_name
         }
