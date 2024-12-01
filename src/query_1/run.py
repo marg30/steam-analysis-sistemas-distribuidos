@@ -49,7 +49,7 @@ class Run:
         self._run = False
 
     def __check_finished(self, meta_data):
-        if meta_data["ends_received"] < self._pre_amount:
+        if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
         return meta_data["processed"] >= meta_data["to_process"]
 
@@ -86,16 +86,18 @@ class Run:
 
 
     def _process_data(self, data):
+        logging.info(f"Processing data: {data}")
         petition_id = str(data.pop("petition_id"))
         sequence = str(data.pop("sequence"))
         is_end = data.get("type") == "END"
         msg_status = self._meta_data_storage.get(petition_id).state.get(MDKeys.MSG_STATUS.value, {}).get(sequence, ProcessState.NOT_STARTED)
+        logging.info(f"With status {msg_status}")
         if msg_status == ProcessState.FINISHED:
             logging.info(f"Message {sequence} for petition {petition_id} already processed")
             return
         if msg_status == ProcessState.RESULTS_STORED:
             logging.info(f"Message {sequence} for petition {petition_id} with results already stored")
-            self.__handle_finish(petition_id)
+            self.__handle_finish(petition_id, sequence)
             return
 
 
@@ -110,6 +112,7 @@ class Run:
                 meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
         # Step 2: Update platforms
@@ -119,7 +122,7 @@ class Run:
                 meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
 
         # Step 3: Check if petition is finished
-        self.__handle_finish(petition_id)
+        self.__handle_finish(petition_id, sequence)
 
     def run(self):
         while self._run:

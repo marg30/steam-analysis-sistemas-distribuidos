@@ -56,7 +56,7 @@ class Filter:
     
     def _ready_to_send_end(self, meta_data, previous_processes):
         return (
-            meta_data['ends_received'] == previous_processes
+            meta_data.get("ends_received", 0) == previous_processes
             and meta_data['processed'] >= meta_data['to_process']
         )
     

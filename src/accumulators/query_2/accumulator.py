@@ -96,7 +96,7 @@ class TopReviewsAccumulator(BaseAccumulator):
             return
         if status == ProcessState.RESULTS_STORED:
             self._log(f"Message {sequence} for petition {petition_id} with results already stored")
-            self._handle_finish(petition_id)
+            self._handle_finish(petition_id, sequence)
             return
 
         with self._meta_data_storage.get(petition_id) as meta_data:
@@ -109,6 +109,7 @@ class TopReviewsAccumulator(BaseAccumulator):
                 meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
         if not is_end:
@@ -116,4 +117,4 @@ class TopReviewsAccumulator(BaseAccumulator):
             with self._meta_data_storage.get(petition_id) as meta_data:
                 meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
 
-        self._handle_finish(petition_id)
+        self._handle_finish(petition_id, sequence)

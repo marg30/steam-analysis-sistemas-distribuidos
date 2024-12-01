@@ -42,7 +42,7 @@ class TopReviewsAccumulator:
         self._run = False
 
     def __check_finished(self, metadata):
-        if metadata["ends_received"] < self._pre_amount:
+        if metadata.get("ends_received", 0) < self._pre_amount:
             return False
         return metadata["processed"] >= metadata["to_process"]
 

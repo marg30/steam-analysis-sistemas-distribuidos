@@ -47,7 +47,7 @@ class Top10PlaytimeQuery:
         self._run = False
 
     def __check_finished(self, metadata):
-        if metadata["ends_received"] < self._pre_amount:
+        if metadata.get("ends_received", 0) < self._pre_amount:
             return False
         return metadata["processed"] >= metadata["to_process"]
 
@@ -88,7 +88,7 @@ class Top10PlaytimeQuery:
             return
         if msg_status == ProcessState.RESULTS_STORED:
             logging.info(f"Message {sequence} for petition {petition_id} with results already stored")
-            self.__handle_finish(petition_id)
+            self.__handle_finish(petition_id, sequence)
             return
 
         with self._meta_data_storage.get(petition_id) as meta_data:
@@ -101,7 +101,7 @@ class Top10PlaytimeQuery:
                 meta_data[MDKeys.UNIQUE_ENDS_RECEIVED.value] = meta_data.get(MDKeys.UNIQUE_ENDS_RECEIVED.value, []) + [sequence]
             else:
                 meta_data[MDKeys.PROCESSED.value] = meta_data.get(MDKeys.PROCESSED.value, 0) + 1
-                self._update_top_games(petition_id, sequence, data)
+            meta_data[MDKeys.MSG_STATUS.value] = meta_data.get(MDKeys.MSG_STATUS.value, {})
             meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.METADATA_STORED
 
         if not is_end:
@@ -109,7 +109,7 @@ class Top10PlaytimeQuery:
             with self._meta_data_storage.get(petition_id) as meta_data:
                 meta_data[MDKeys.MSG_STATUS.value][sequence] = ProcessState.RESULTS_STORED
 
-        self.__handle_finish(petition_id)
+        self.__handle_finish(petition_id, sequence)
 
     def _rollback_repeated(self, _petition_id, metadata, sequence, msg_dict, is_end):
         if is_end:

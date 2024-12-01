@@ -43,7 +43,9 @@ class PercentileReviewsAccumulator:
         self.output_queue.close()
 
     def __check_finished(self, meta_data):
-        if meta_data["ends_received"] < self._pre_amount:
+        logging.info("Checking if petition is finished")
+        logging.info(meta_data)
+        if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
         return meta_data["processed"] >= meta_data["to_process"]
 
