@@ -1,121 +1,62 @@
 import json
-import os
 import logging
-from dataclasses import asdict, dataclass, field
+import os
+import time
+
 from pathlib import Path
-try:
-    from common.storage.sharding import Storageable
-except ImportError as e:
-    from src.common.storage.sharding import Storageable
-import math
 
+LAST_UPDATED = "____last_updated"
+STALE_IN_SECONDS = 15 * 60
 
+class MetaData:
 
-@dataclass
-class MetaDataForPetition(Storageable):
-    """Data model to store meta data information for a petition."""
-    processed: int = 0
-    ends_received: int = 0
-    to_process: int = math.inf
-    to_forward: dict = field(default_factory=dict)
+    def __init__(self, file_path, state):
+        self.file_path: Path = file_path
+        self.state: dict = state
 
-    dict = asdict
+    @classmethod
+    def from_path(cls, file_path: Path):
+        if not file_path.exists() or file_path.stat().st_size ==0:
+            logging.info(f"[{cls.__name__}] Storage file not found or empty. Creating a new MetaData instance.")
+            return MetaData(file_path, {})
+        with open(file_path) as f:
+            return MetaData(file_path, json.load(f))
 
-    def to_bytes(self) -> bytes:
-        return json.dumps(self.dict()).encode()
-
-    @staticmethod
-    def from_bytes(data: bytes) -> "MetaDataForPetition":
-        """Create a MetaData object from bytes."""
-        if not data:
-            return MetaDataForPetition()  # Return default MetaData if no data
-        return MetaDataForPetition(**json.loads(data.decode()))
+    def __store(self):
+        os.makedirs(self.file_path.parent, exist_ok=True)
+        tmp_fname = f"{self.file_path}.tmp"
+        self.state[LAST_UPDATED] = time.time()
+        with open(tmp_fname, "w") as f:
+            json.dump(self.state, f)
+        os.replace(tmp_fname, self.file_path)
     
-@dataclass
-class MetaData(Storageable):
-    """Data model to store meta data information."""
-    petitions: dict = field(default_factory=dict)
+    def __enter__(self):
+        return self.state
 
-    dict = asdict
-
-    def to_bytes(self) -> bytes:
-        """Serialize the petitions dictionary to bytes."""
-        serialized = {k: v.dict() for k, v in self.petitions.items()}
-        return json.dumps(serialized).encode()
-
-    @staticmethod
-    def from_bytes(data: bytes) -> "MetaData":
-        """Create a MetaData object from bytes."""
-        if not data:
-            return MetaData()
-        petitions_data = json.loads(data.decode())
-        petitions = {
-            k: MetaDataForPetition(**v) for k, v in petitions_data.items()
-        }
-        return MetaData(petitions=petitions)
+    def __exit__(self, exc_type, exc_value, traceback):
+        if exc_type is None:
+            self.__store()
 
 class MetaDataStorage:
     """Object to store and retrieve MetaData data"""
 
-    def __init__(self, storage_path: Path):
-        self.storage_file = storage_path / "meta_data_file"
-        self.meta_data = self._load_all()
+    def __init__(self, base_storage_path: Path = Path("/meta_data")):
+        self.base_storage_path = base_storage_path
+        self.loaded_meta_datas = {}
 
-    def _load_all(self) -> MetaData:
-        """Load metadata from the storage file."""
-        if not self.storage_file.exists() or self.storage_file.stat().st_size == 0:
-            logging.info("Storage file not found or empty. Creating a new MetaData instance.")
-            return MetaData()
-        try:
-            with open(self.storage_file, "rb") as f:
-                return MetaData.from_bytes(f.read())
-        except (json.JSONDecodeError, IOError) as e:
-            logging.error(f"Failed to load metadata: {e}")
-            return MetaData()
+    def __load(self, petition_id):
+        metadata_path = self.base_storage_path / str(petition_id)
+        self.loaded_meta_datas[petition_id] = MetaData.from_path(metadata_path)
 
-    def _save_all(self):
-        """Save metadata to the storage file."""
-        os.makedirs(self.storage_file.parent, exist_ok=True)
-        with open(self.storage_file, "wb") as f:
-            f.write(self.meta_data.to_bytes())
+    def get(self, petition_id) -> MetaData:
+        if not petition_id in self.loaded_meta_datas:
+            self.__load(petition_id)
+        return self.loaded_meta_datas[petition_id]
 
-    def get_meta_data_for_petition(self, petition_id: int) -> MetaDataForPetition:
-        """Retrieve or create metadata for a given petition ID."""
-        return self.meta_data.petitions.setdefault(petition_id, MetaDataForPetition())
-
-    def update_meta_data(self, petition_id: int, **kwargs):
-        """Update specific fields of metadata for a petition."""
-        meta = self.get_meta_data_for_petition(petition_id)
-        for field, increment in kwargs.items():
-            if hasattr(meta, field):
-                current_value = getattr(meta, field)
-                # Handle increments for dicts separately
-                if isinstance(current_value, dict) and isinstance(increment, dict):
-                    for key, value in increment.items():
-                        current_value[key] = current_value.get(key, 0) + value
-                else:
-                    if current_value == math.inf:
-                        setattr(meta, field, increment)
-                    else:
-                         setattr(meta, field, current_value + increment)
-        self._save_all()
-        logging.debug(f"Updated metadata for petition {petition_id}: {meta.dict()}")
-
-    def increase_to_forward(self, petition_id: int, key: str):
-        """Increment the count for a specific key in the to_forward dictionary."""
-        self.update_meta_data(petition_id, to_forward={ key: 1 })
-
-    def update_with_end_information(self, petition_id: int, to_process: int):
-        """Update metadata with end information for a specific petition ID."""
-        self.update_meta_data(petition_id, to_process=to_process, ends_received=1)
-
-    def increase_processed(self, petition_id: int):
-        """Increment the processed count for a specific petition ID."""
-        self.update_meta_data(petition_id, processed=1)
-
-    def clear_petition(self, petition_id: int):
-        """Remove metadata for a specific petition ID."""
-        if petition_id in self.meta_data.petitions:
-            del self.meta_data.petitions[petition_id]
-            self._save_all()
-            logging.info(f"Cleared metadata for petition {petition_id}")
+    def clear(self):
+        for metadata_fname in self.base_storage_path.iterdir():
+            try:
+                if time.time() - self.get(metadata_fname).state[LAST_UPDATED] >= STALE_IN_SECONDS:
+                    (self.base_storage_path / metadata_fname).unlink(missing_ok=True)
+            except Exception as e:
+                logging.error(f"Failed to unlink {metadata_fname}. e: {e}")

@@ -10,7 +10,7 @@ class GenreFilter(Filter):
         return (
             str(data["petition_id"]) + "_year"
             if data.get("type") == "genre_games" or "check_year" in data
-            else data["petition_id"]
+            else str(data["petition_id"])
         )
     
     def _previous_processes(self, data):
@@ -70,6 +70,7 @@ class GenreFilter(Filter):
         )
         if len(indie_data["reviews"]):
             indie_data["type"] = "indie_games"
+            indie_data["sequence"] = f"{indie_data['sequence']}-indie"
             self._output_message(indie_data, "indie_shooter")
 
         data["reviews"] = list(
@@ -80,4 +81,5 @@ class GenreFilter(Filter):
         )
         if len(data["reviews"]):
             data["type"] = "action_games"
+            data["sequence"] = f"{data['sequence']}-shooter"
             self._output_message(data, "indie_shooter")

@@ -119,7 +119,7 @@ services:
   joiner1:
     container_name: joiner1
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner1
@@ -136,11 +136,13 @@ services:
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+    - ./meta_data/joiner1:/meta_data
+    - ./data/joiner1:/data
 
   joiner2:
     container_name: joiner2
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner2
@@ -157,11 +159,13 @@ services:
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+    - ./meta_data/joiner2:/meta_data
+    - ./data/joiner2:/data
 
   joiner3:
     container_name: joiner3
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner3
@@ -178,11 +182,13 @@ services:
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+    - ./meta_data/joiner3:/meta_data
+    - ./data/joiner3:/data
 
   joiner4:
     container_name: joiner4
     image: joiner:latest
-    entrypoint: python3 -m src.joiner.main
+    entrypoint: python3 /main.py
     environment:
       - PYTHONUNBUFFERED=1
       - NODE_NAME=joiner4
@@ -199,6 +205,8 @@ services:
         condition: service_healthy
     volumes:
     - ./src/joiner/config.ini:/config.ini
+    - ./meta_data/joiner4:/meta_data
+    - ./data/joiner4:/data
 
   genre_filter1:
     container_name: genre_filter1
@@ -208,6 +216,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/genre_filter/config.ini:/config.ini
+    - ./meta_data/genre_filter1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -226,6 +235,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/year_filter/config.ini:/config.ini
+    - ./meta_data/year_filter1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -243,6 +253,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/sentiment_filter/config.ini:/config.ini
+    - ./meta_data/sentiment_filter1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -262,6 +273,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -279,6 +291,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter2:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -296,6 +309,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter3:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -313,6 +327,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter4:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -330,6 +345,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter5:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -347,6 +363,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/language_filter/config.ini:/config.ini
+    - ./meta_data/language_filter6:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -364,6 +381,7 @@ services:
     - testing_net
     volumes:
     - ./src/filters/platform_filter/config.ini:/config.ini
+    - ./meta_data/platform_filter1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -388,6 +406,7 @@ services:
     - testing_net
     volumes:
     - ./src/accumulators/config.ini:/config.ini
+    - ./meta_data/accumulator_query2_1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -407,6 +426,7 @@ services:
     - testing_net
     volumes:
     - ./src/accumulators/config.ini:/config.ini
+    - ./meta_data/accumulator_query3_1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -426,6 +446,7 @@ services:
     - testing_net
     volumes:
     - ./src/accumulators/config.ini:/config.ini
+    - ./meta_data/accumulator_query5_1:/meta_data
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -443,6 +464,7 @@ services:
     - testing_net
     volumes:
     - ./src/query_1/config.ini:/config.ini
+    - ./meta_data/query1_1:/meta_data
 
     depends_on:
       rabbitmq:
@@ -461,6 +483,7 @@ services:
     - testing_net
     volumes:
     - ./src/query_2/config.ini:/config.ini
+    - ./meta_data/query2_1:/meta_data
 
     depends_on:
       rabbitmq:
@@ -479,6 +502,7 @@ services:
     - testing_net
     volumes:
     - ./src/query_3/config.ini:/config.ini
+    - ./meta_data/query3_1:/meta_data
 
     depends_on:
       rabbitmq:
@@ -497,6 +521,7 @@ services:
     - testing_net
     volumes:
     - ./src/query_4/config.ini:/config.ini
+    - ./meta_data/query4_1:/meta_data
 
     depends_on:
       rabbitmq:
@@ -515,6 +540,7 @@ services:
     - testing_net
     volumes:
     - ./src/query_5/config.ini:/config.ini
+    - ./meta_data/query5_1:/meta_data
 
     depends_on:
       rabbitmq:

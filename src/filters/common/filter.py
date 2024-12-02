@@ -1,9 +1,16 @@
+from enum import Enum
 import signal
 from common.storage.meta_data_storage import MetaDataStorage
 import json
 from pathlib import Path
 import logging
-import math
+
+class MDKeys(Enum):
+    processed="processed"
+    to_process="to_process"
+    ends_received="ends_received"
+    to_forward="to_forward"
+    ends_sent="ends_sent"
 
 class Filter:
     def __init__(
@@ -39,7 +46,7 @@ class Filter:
         )
 
     def end_handling_key(self, data):
-        return data["petition_id"]
+        return str(data["petition_id"])
 
     def _to_forward_keys(self, data):
         return self.output._routing_keys()
@@ -49,37 +56,39 @@ class Filter:
     
     def _ready_to_send_end(self, meta_data, previous_processes):
         return (
-            meta_data.ends_received == previous_processes
-            and meta_data.to_process == meta_data.processed
+            meta_data.get("ends_received", 0) == previous_processes
+            and meta_data['processed'] >= meta_data['to_process']
         )
     
     def _end_messages_for_key(self, data, meta_data, keys):
         return {
             key: json.dumps({
                 "petition_id": data["petition_id"],
-                "processed_records": meta_data.to_forward.get(key, 0),
+                "processed_records": meta_data['to_forward'].get(key, 0),
                 "type": "END",
-                "sequence": data["sequence"],
+                "sequence": f"{data['sequence']}-{key}",
         }) for key in keys}
     
     def _send_end_messages(self, data, meta_data):
         msgs = self._end_messages_for_key(data, meta_data, self._to_forward_keys(data))
         self.output.send_messages(msgs)
-        self._log(f"Sent ENDs to: {msgs.keys()}")
+        self._log(f"Sent ENDs to: {msgs.keys()}: {msgs}")
 
-    def _handle_end_message(self, data):
+    def _handle_end_message(self, data: dict, state: dict):
         end_handling_key = self.end_handling_key(data)
-        self.storage.update_with_end_information(end_handling_key, data["processed_records"])
-        meta_data = self.storage.get_meta_data_for_petition(end_handling_key)
+        sequence = str(data["sequence"])
+        state["to_process"] = state.get("to_process", 0) + data["processed_records"]
+        state["ends_received"] = state.get("ends_received", 0) + 1
+        state["unique_ends_received"] = state.get("unique_ends_received", []) + [sequence]
+
         previous_processes = self._previous_processes(data)
         self._log(
-            f"END - {self._ends_sent} {end_handling_key} : {data} - {meta_data.to_process} - {meta_data.processed}"
+            f"END - {self._ends_sent} {end_handling_key} : {data} - {state['to_process']} - {state['processed']}"
         )
-        if self._ready_to_send_end(meta_data, previous_processes):
-            self._send_end_messages(data, meta_data)
+        if self._ready_to_send_end(state, previous_processes):
+            self._send_end_messages(data, state)
             self._ends_sent.add(end_handling_key)
-            self._log(f"Total records: {meta_data.processed}.")
-            self._clean(data)
+            self._log(f"Total records: {state['processed']}.")
 
     def __handle_sigterm(self, signum, frame):
         self._run = False
@@ -95,6 +104,9 @@ class Filter:
     def _log(self, message, level=logging.INFO):
         logging.log(level, f"[{self.filter_name}] {message}")
 
+    def _clear_finished_petitions(self):
+        self.storage.clear()
+
     def run(self):
         """
         Main process loop for receiving and processing messages.
@@ -108,12 +120,15 @@ class Filter:
                         f"Received message: {encoded_msg}", level=logging.DEBUG
                     )
                     data = json.loads(encoded_msg)
-                    if data.get("type") == "END":
-                        self._log("Received end message")
-                        self._handle_end_message(data)
-                    else:
-                        self._process_data(data)
-                        self.storage.increase_processed(self.end_handling_key(data))
+                    with self.storage.get(self.end_handling_key(data)) as state:
+                        if data.get("type") == "END":
+                            self._log("Received end message")
+                            self._handle_end_message(data, state)
+                        else:
+                            self._process_data(data)
+                            state["processed"] = state.get("processed", 0) + 1
+
+            self._clear_finished_petitions()
         self._log("Filter terminated.")
         self.close()
 
@@ -129,7 +144,9 @@ class Filter:
             self._log(f"Error sending message: {e}")
             raise e
         petition_id = self.end_handling_key(data)
-        self.storage.increase_to_forward(petition_id, key)
+        with self.storage.get(petition_id) as state:
+            state["to_forward"] = state.get("to_forward", {})
+            state["to_forward"][key] = state["to_forward"].get(key, 0) + 1
 
     def _sharding_fn(self, data, base_topic):
         key = str((hash(data)%self.consumers[base_topic])+1)
@@ -149,11 +166,15 @@ class Filter:
                     "sequence": data["sequence"],
                 }
             output[key][elements_key].append(msg)
+        forwarded = []
         for key, value in output.items():
             try:
                 key = output_exchange.send_message(json.dumps(value), routing_key=key)
+                forwarded.append(key)
             except Exception as e:
                 self._log(f"Error sending message: {e} with key {key}")
                 raise e
-            petition_id = self.end_handling_key(data)
-            self.storage.increase_to_forward(petition_id, key)
+        with self.storage.get(self.end_handling_key(data)) as state:
+            state["to_forward"] = state.get("to_forward", {})
+            for key in forwarded:
+                state["to_forward"][key] = state["to_forward"].get(key, 0) + 1
