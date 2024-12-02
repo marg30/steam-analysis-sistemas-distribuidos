@@ -5,6 +5,7 @@ from mom.uniform_exchange import PublisherExchange
 from common.filter import Filter
 import json
 import math
+import time
 
 class LanguageFilter(Filter):
     filter_name = "LanguageFilter"
@@ -46,5 +47,7 @@ class LanguageFilter(Filter):
             self._output_for_accumulator(data, "language", "reviews")
 
     def _is_english_lang(self, text):
+        time.sleep(0.01)
+        return True
         language, _ = langid.classify(text)
         return language == "en"
