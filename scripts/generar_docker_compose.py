@@ -1,4 +1,5 @@
 import json
+import random
 import re
 import sys
 
@@ -337,6 +338,7 @@ def generate_docker_compose(config: dict):
     services_to_monitor = re.findall(SERVICES_TO_MONITOR_REGEX, base, re.MULTILINE)
     services_to_monitor += [f"supervisor_{i}" for i in range(1, int(config["general_config"]["supervisors_amount"])+1)]
     for i in range(1, int(config["general_config"]["supervisors_amount"])+1):
+      random.shuffle(services_to_monitor)
       base += BASE_SUPERVISOR.format(
           id=i,
           name=f"supervisor_{i}",

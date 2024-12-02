@@ -40,7 +40,8 @@ class Run:
             if node_name in self.current_recoveries:
                 continue
             if node_name in self.recoveries_in_progress_from_others:
-                continue
+                if time.time() - self.recoveries_in_progress_from_others[node_name] > self.config.consensus_timeout:
+                    del self.recoveries_in_progress_from_others[node_name]
             if node_name in self.supervisors:
                 self.supervisors[node_name]["status"] = "dead"
                 self._update_approvals_needed()
@@ -120,6 +121,7 @@ class Run:
                 recovery["thread"].join()
             del self.current_recoveries[target_node]
             self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
+            self._nodes_status[target_node] = time.time()
             self.recoveries_in_progress_from_others[target_node] = time.time()
         else:
             logging.info(f"[{self.config.node_name}] Ignoring RECOVER_NODE for {target_node} from {data['node_id']} with later timestamp.")
