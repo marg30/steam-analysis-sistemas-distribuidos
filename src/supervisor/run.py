@@ -14,7 +14,7 @@ class Run:
         self.config = config
         self._shutdown_flag = Manager().Value('i', 0)
         self._nodes_status = TTLDict(
-            ttl=self.config.time_between_status * 10
+            ttl=self.config.time_between_status * 5
         )
         self.is_leader = False
         self.sock = None
@@ -44,6 +44,7 @@ class Run:
     def run(self):
         self.sock = UDPSocket()
         self.sock.bind(('', 12345)) # UNHARDCODE PORT
+        logging.info(f"Checking {self.config.nodes_to_check}")
         while not self._shutdown_flag.value:
             msg, _ = self.sock.receive()
             self._handle(msg)

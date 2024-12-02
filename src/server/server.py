@@ -40,6 +40,7 @@ def msg_sharding(consumers_amount, msg):
 
 
 class MDKeys(enum.Enum):
+    petition_id="petition_id"
     msg_sequence="msg_sequence"
     send_finished="send_finished"
     finished_games="finished_games"
@@ -72,7 +73,9 @@ class Server:
             MessageTypes.NewRequest.value: self.__reset_state,
             MessageTypes.ThankYou.value: self.__close
         }
-        self._petition_id = 0
+        with self.storage.get("meta") as metadata:
+            self._petition_id = metadata.get("petition_id", 0)
+            metadata["petition_id"] = metadata.get("petition_id", 0) + 1
         self._client_sock = None
 
         # Incomplete Chunks
@@ -115,7 +118,9 @@ class Server:
                 p = Process(target=self.__handle_client_connection, args=(client_sock,))
                 p.start()
                 self._processes.append(p)
-                self._petition_id += 1
+                with self.storage.get("meta") as metadata:
+                    self._petition_id += 1
+                    metadata[MDKeys.petition_id.value] = self._petition_id
             except OSError as _:
                 if not self._run:
                     break
@@ -127,6 +132,11 @@ class Server:
         if msg_petition_id >= 0:
             self._petition_id = msg_petition_id
         logging.info(f"[{previous_petition_id} -> {self._petition_id}] - Sending AnnounceAck")
+        self.results_exchange = SuscriberExchange(
+            'results',
+            routing_keys=[str(self._petition_id)],
+            queue_name=f"results_{self._petition_id}",
+        )
         Protocol.send(
             self._client_sock,
             AnnounceAckMessage().encode(petition_id=self._petition_id)
@@ -134,7 +144,7 @@ class Server:
 
     def __handle_games_batch(self, sequence_number, games_batch):
         if self.storage.get(self._petition_id).state.get(MDKeys.client_msgs.value, {}).get(sequence_number, False):
-            logging.info(f"[DEBUG] Games Skipped {sequence_number}")
+            logging.info(f"Games Skipped {sequence_number}")
             Protocol.send(
                 self._client_sock,
                 AckMessage.encode(sequence_number)
@@ -209,7 +219,7 @@ class Server:
                 self._client_sock,
                 AckMessage.encode(sequence_number)
             )
-            logging.info(f"[DEBUG] Reviews Skipped {sequence_number}")
+            logging.info(f"Reviews Skipped {sequence_number}")
             return
         with self.storage.get(self._petition_id) as metadata:
             current_sequence_number: int = metadata[MDKeys.msg_sequence.value]
@@ -346,11 +356,6 @@ class Server:
         self.genre_exchange = PublisherUniformExchange(
             'genre_filter',
             consumers={"genre": self._genre_filter_amount}
-        )
-        self.results_exchange = SuscriberExchange(
-            'results',
-            routing_keys=[str(self._petition_id)],
-            queue_name=f"results_{self._petition_id}",
         )
         self.__reset_state(None)
         self._client_sock = client_sock
