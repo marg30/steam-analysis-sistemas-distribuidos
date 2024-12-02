@@ -47,7 +47,5 @@ class LanguageFilter(Filter):
             self._output_for_accumulator(data, "language", "reviews")
 
     def _is_english_lang(self, text):
-        time.sleep(0.01)
-        return True
         language, _ = langid.classify(text)
         return language == "en"
