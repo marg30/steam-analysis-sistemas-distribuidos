@@ -38,6 +38,7 @@ class Client:
             handler=self.__handle_sigterm
         )
 
+    @RetryDecorator(max_retries=3, backoff_factor=15)
     def _start_connection(self):
         self._sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._sock.connect((self._config.server_ip, self._config.server_port))
@@ -63,12 +64,9 @@ class Client:
                     break
                 except socket.timeout:
                     continue
-            except ConnectionError as e:
+            except (ConnectionError, RuntimeError) as e:
                 self._start_connection()
-                sleep_time = 10 * (2 ** (retries - 1))
                 retries += 1
-                print(f"Retry {retries}/3 after {sleep_time:.2f}s due to {e}")
-                time.sleep(sleep_time)
             except Exception as e:
                 logging.error(e, exc_info=True)
                 raise e
@@ -142,15 +140,15 @@ class Client:
     def _show_results(self):
         @RetryDecorator(max_retries=3, backoff_factor=10, on_retry_fn=self._announce)
         def do_show_results():
-            logging.info(f"Waiting for results")
-            self._sock.settimeout(2.0)
-            while not self._shutdown_flag and self._expected_results:
-                try:
-                    msg = Protocol.recv(self._sock)
-                    self._handle_result(msg)
-                except socket.timeout:
-                    continue
-        do_show_results()
+            logging.info(f"Waiting for results: {self._expected_results}")
+            try:
+                msg = Protocol.recv(self._sock)
+                self._handle_result(msg)
+            except socket.timeout:
+                pass
+        self._sock.settimeout(2.0)
+        while not self._shutdown_flag and self._expected_results:
+            do_show_results()
 
     def _end_run(self, start_time):
         self._results["execution_time"] = time.time() - start_time

@@ -156,7 +156,7 @@ class BaseAccumulator:
         with self._meta_data_storage.get(petition_id) as meta_data:
             if msg_status == ProcessState.METADATA_STORED:
                 logging.info(f"Message {sequence} for petition {petition_id} with metadata already stored")
-                self._rollback_repeated(petition_id, sequence, msg_dict, is_end)
+                self._rollback_repeated(petition_id, meta_data, sequence, msg_dict, is_end)
             if is_end:
                 meta_data[MDKeys.ENDS_RECEIVED.value] = meta_data.get(MDKeys.ENDS_RECEIVED.value, 0) + 1
                 meta_data[MDKeys.TO_PROCESS.value] = meta_data.get(MDKeys.TO_PROCESS.value, 0) + msg_dict["processed_records"]

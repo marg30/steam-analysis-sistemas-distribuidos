@@ -27,9 +27,9 @@ class RetryDecorator:
             while retries < self.max_retries:
                 try:
                     return func(*args, **kwargs)
-                except (ConnectionError, RuntimeError) as e:
-                    retries += 1
+                except Exception as e:
                     if retries < self.max_retries:
+                        retries += 1
                         sleep_time = self.backoff_factor * (2 ** (retries - 1))
                         print(f"Retry {retries}/{self.max_retries} for {func.__name__} after {sleep_time:.2f}s due to {e}")
                         time.sleep(sleep_time)

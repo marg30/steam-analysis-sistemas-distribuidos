@@ -188,5 +188,5 @@ class Joiner():
         logging.info(f"Processed: {metadata.get(MDKeys.processed.value, 0)} - To process: {metadata.get(MDKeys.to_process.value, 0)}")
         return (
             metadata.get(MDKeys.ends_received.value) == previous_processes
-            and metadata.get(MDKeys.processed.value) == metadata.get(MDKeys.to_process.value) # TODO : maybe >=
+            and metadata.get(MDKeys.processed.value) >= metadata.get(MDKeys.to_process.value)
         )
