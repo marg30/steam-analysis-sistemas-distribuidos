@@ -559,7 +559,7 @@ services:
       - PYTHONUNBUFFERED=1
       - NODE_ID=1
       - NODE_NAME=supervisor_1
-      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1,supervisor_1,supervisor_2,supervisor_3
+      - NODES_TO_CHECK=language_filter4,supervisor_2,language_filter2,query2_1,query5_1,language_filter1,sentiment_filter1,query3_1,accumulator_query2_1,joiner1,year_filter1,query1_1,genre_filter1,language_filter5,accumulator_query3_1,query4_1,joiner4,language_filter3,language_filter6,joiner3,supervisor_3,joiner2,platform_filter1,supervisor_1,server,accumulator_query5_1
 
   supervisor_2:
     container_name: supervisor_2
@@ -574,7 +574,7 @@ services:
       - PYTHONUNBUFFERED=1
       - NODE_ID=2
       - NODE_NAME=supervisor_2
-      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1,supervisor_1,supervisor_2,supervisor_3
+      - NODES_TO_CHECK=accumulator_query3_1,query1_1,language_filter3,query3_1,joiner3,year_filter1,joiner1,supervisor_3,platform_filter1,supervisor_1,genre_filter1,query5_1,accumulator_query2_1,query2_1,language_filter4,query4_1,language_filter5,language_filter6,server,language_filter2,accumulator_query5_1,joiner4,joiner2,language_filter1,sentiment_filter1,supervisor_2
 
   supervisor_3:
     container_name: supervisor_3
@@ -589,4 +589,4 @@ services:
       - PYTHONUNBUFFERED=1
       - NODE_ID=3
       - NODE_NAME=supervisor_3
-      - NODES_TO_CHECK=server,joiner1,joiner2,joiner3,joiner4,genre_filter1,year_filter1,sentiment_filter1,language_filter1,language_filter2,language_filter3,language_filter4,language_filter5,language_filter6,platform_filter1,accumulator_query2_1,accumulator_query3_1,accumulator_query5_1,query1_1,query2_1,query3_1,query4_1,query5_1,supervisor_1,supervisor_2,supervisor_3
+      - NODES_TO_CHECK=joiner3,supervisor_1,sentiment_filter1,supervisor_3,joiner2,language_filter5,language_filter3,accumulator_query5_1,server,year_filter1,accumulator_query2_1,genre_filter1,language_filter4,supervisor_2,language_filter6,joiner4,query5_1,query4_1,joiner1,query1_1,language_filter1,accumulator_query3_1,platform_filter1,query2_1,language_filter2,query3_1

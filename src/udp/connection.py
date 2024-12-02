@@ -52,6 +52,7 @@ class UDPSocket:
         raise KeyboardInterrupt
 
     def send_broadcast(self, data: dict, port: int):
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
         self.send(data, ('<broadcast>', port))
 
     def send(self, data: dict, address):
