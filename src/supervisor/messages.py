@@ -5,6 +5,7 @@ class MsgBuilder:
     COORDINATOR = "COORDINATOR"
     RECOVER_NODE = "RECOVER_NODE"
     RECOVERY_OK = "RECOVERY_OK"
+    ANNOUNCE = "ANNOUNCE"
 
     @classmethod
     def election(cls, node_id):
@@ -42,4 +43,11 @@ class MsgBuilder:
             "msg_type": cls.RECOVERY_OK,
             "node_id": node_id,
             "node_to_recover": node_name
+        }
+    
+    @classmethod
+    def announce(cls, node_id):
+        return {
+            "msg_type": cls.ANNOUNCE,
+            "node_id": node_id
         }

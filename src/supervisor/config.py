@@ -6,6 +6,7 @@ NODE_ID_KEY = "NODE_ID"
 TIME_BETWEEN_STATUS_KEY = "TIME_BETWEEN_STATUS"
 NODE_NAME_KEY = "NODE_NAME"
 CONSENSUS_TIMEOUT_KEY = "CONSENSUS_TIMEOUT"
+ANNOUNCE_INTERVAL_KEY = "ANNOUNCE_INTERVAL"
 
 class SupervisorConfig(BaseConfig):
 
@@ -17,3 +18,4 @@ class SupervisorConfig(BaseConfig):
         self.time_between_status = int(self.read(TIME_BETWEEN_STATUS_KEY))
         self.consensus_timeout = int(self.read(CONSENSUS_TIMEOUT_KEY))
         self.node_name = self.read(NODE_NAME_KEY)
+        self.announce_interval = int(self.read(ANNOUNCE_INTERVAL_KEY))
