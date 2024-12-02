@@ -16,6 +16,7 @@ from mom.uniform_exchange import PublisherUniformExchange
 from config import ServerConfig
 from protocol.serialization.announcement import AnnounceAckMessage
 from protocol.serialization.charset import SpecialCharset
+from protocol.serialization.csv_line_chunk import AckMessage
 from protocol.serialization.result import ResultMessage
 from model.raw import genre_game, joiner_game, joiner_review, platform_game, valid_game, valid_review
 from common.storage.meta_data_storage import MetaDataStorage
@@ -29,12 +30,14 @@ class OutputMessageTypes(enum.Enum):
     REVIEW = 1
     END = 2
 
+
 def msg_sharding(consumers_amount, msg):
     """
     Returns 'games' topic if it's a game message
     and shards reviews using msg contents.
     """
     return "joiner_"+str((hash(msg)%((sys.maxsize+1)*2)%consumers_amount)+1)
+
 
 class MDKeys(enum.Enum):
     msg_sequence="msg_sequence"
@@ -46,6 +49,7 @@ class MDKeys(enum.Enum):
     joiner_forward="joiner_forward"
     platform_forward="platform_forward"
     genre_forward="genre_forward"
+    client_msgs="client_msgs"
 
 
 class Server:
@@ -128,7 +132,14 @@ class Server:
             AnnounceAckMessage().encode(petition_id=self._petition_id)
         )
 
-    def __handle_games_batch(self, games_batch):
+    def __handle_games_batch(self, sequence_number, games_batch):
+        if self.storage.get(self._petition_id).state.get(MDKeys.client_msgs.value, {}).get(sequence_number, False):
+            logging.info(f"[DEBUG] Games Skipped {sequence_number}")
+            Protocol.send(
+                self._client_sock,
+                AckMessage.encode(sequence_number)
+            )
+            return
         with self.storage.get(self._petition_id) as metadata:
             parsed_games = list(csv.reader(map(lambda x: x.decode(), games_batch), delimiter=',', quotechar='"'))
             filtered_games = list(filter(valid_game, parsed_games))
@@ -155,6 +166,12 @@ class Server:
             metadata[MDKeys.joiner_forward.value][joiner_key] = metadata[MDKeys.joiner_forward.value].get(joiner_key, 0) + 1
             metadata[MDKeys.platform_forward.value][platform_key] = metadata[MDKeys.platform_forward.value].get(platform_key, 0) + 1
             metadata[MDKeys.genre_forward.value][genre_key] = metadata[MDKeys.genre_forward.value].get(genre_key, 0) + 1
+            metadata[MDKeys.client_msgs.value] = metadata.get(MDKeys.client_msgs.value, {})
+            metadata[MDKeys.client_msgs.value][sequence_number] = True
+        Protocol.send(
+            self._client_sock,
+            AckMessage.encode(sequence_number)
+        )
 
     def __notify_games_end(self):
         if self.storage.get(self._petition_id).state[MDKeys.finished_games.value]:
@@ -185,8 +202,15 @@ class Server:
             metadata[MDKeys.finished_games.value] = True
             metadata[MDKeys.msg_sequence.value] = current_sequence_number
 
-    def __handle_reviews_batch(self, reviews_batch):
+    def __handle_reviews_batch(self, sequence_number, reviews_batch):
         self.__notify_games_end()
+        if self.storage.get(self._petition_id).state.get(MDKeys.client_msgs.value, {}).get(sequence_number, False):
+            Protocol.send(
+                self._client_sock,
+                AckMessage.encode(sequence_number)
+            )
+            logging.info(f"[DEBUG] Reviews Skipped {sequence_number}")
+            return
         with self.storage.get(self._petition_id) as metadata:
             current_sequence_number: int = metadata[MDKeys.msg_sequence.value]
             parsed_reviews = list(csv.reader(map(lambda x: x.decode(), reviews_batch), delimiter=',', quotechar='"'))
@@ -200,6 +224,12 @@ class Server:
             key = self.joiner_exchange.send_message(json.dumps(msg))
             metadata[MDKeys.joiner_forward.value][key] = metadata[MDKeys.joiner_forward.value].get(key, 0) + 1
             metadata[MDKeys.msg_sequence.value] = current_sequence_number + 1
+            metadata[MDKeys.client_msgs.value] = metadata.get(MDKeys.client_msgs.value, {})
+            metadata[MDKeys.client_msgs.value][sequence_number] = True
+        Protocol.send(
+            self._client_sock,
+            AckMessage.encode(sequence_number)
+        )
 
     def __handle_end(self, _):
         with self.storage.get(self._petition_id) as metadata:
@@ -224,7 +254,7 @@ class Server:
     def __handle_batch_chunk(
         self, msg: list, apply_fn
     ):
-        data = msg[2]
+        sequence_number, data = msg[2]
         first_record: bytes = data[0]
         last_record: bytes = data[-1]
         if self._game_accumulator:
@@ -240,13 +270,13 @@ class Server:
             if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
                 self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
                 last_index -= 1
-            apply_fn([acumm] + data[1:last_index])
+            apply_fn(sequence_number, [acumm] + data[1:last_index])
             return
         if last_record.endswith(SpecialCharset.INCOMPLETE_RECORD.value.encode()):
             self._game_accumulator = last_record[:-SpecialCharset.INCOMPLETE_RECORD.blength()]
-            apply_fn(data[:-1])
+            apply_fn(sequence_number, data[:-1])
             return
-        apply_fn(data)
+        apply_fn(sequence_number, data)
 
     def __handle_games_chunk(self, msg: list):
         self.__handle_batch_chunk(msg, self.__handle_games_batch)
