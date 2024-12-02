@@ -1,5 +1,6 @@
 """Supervisor module"""
 import logging
+import random
 import subprocess
 import threading
 import time
@@ -204,6 +205,7 @@ class Run:
         while not self._shutdown_flag.value:
             msg, address = self.sock.receive()
             self._handle(msg, address)
-
             if time.time() - last_check >= check_interval:
+                if int(last_check%10) < 2:
+                    self.config.nodes_to_check = random.shuffle(self.config.nodes_to_check)
                 self.__check_nodes()
