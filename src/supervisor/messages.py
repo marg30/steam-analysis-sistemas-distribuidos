@@ -5,6 +5,7 @@ class MsgBuilder:
     COORDINATOR = "COORDINATOR"
     RECOVER_NODE = "RECOVER_NODE"
     RECOVERY_OK = "RECOVERY_OK"
+    RECOVERY_DENY = "RECOVERY_DENY"
     ANNOUNCE = "ANNOUNCE"
 
     @classmethod
@@ -44,7 +45,15 @@ class MsgBuilder:
             "node_id": node_id,
             "node_to_recover": node_name
         }
-    
+
+    @classmethod
+    def recovery_deny(cls, node_id, node_name):
+        return {
+            "msg_type": cls.RECOVERY_DENY,
+            "node_id": node_id,
+            "node_to_recover": node_name
+        }
+
     @classmethod
     def announce(cls, node_id):
         return {
