@@ -39,6 +39,8 @@ class Top10PlaytimeQuery:
         self._expected_ends = config.pre_amount
         self._meta_data_storage = MetaDataStorage()
 
+    def stop(self):
+        self.__handle_sigterm(None, None)
 
     def __handle_sigterm(self, signum, frame):
         """Handle the SIGTERM signal to gracefully shutdown."""

@@ -175,6 +175,9 @@ class BaseAccumulator:
 
         self._handle_finish(petition_id, sequence)
 
+    def stop(self):
+        self.__handle_sigterm(None, None)
+
     def run(self):
         """Start processing messages from the input queue."""
         logging.info("Starting Top Reviews Accumulator...")

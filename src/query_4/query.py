@@ -44,6 +44,9 @@ class EnglishNegativeReviewsAccumulator:
             game_reviews[(review["app_id"], review["name"])] += 1
         return game_reviews
 
+    def stop(self):
+        self.__handle_sigterm(None, None)
+
     def __handle_sigterm(self, signum, frame):
         """Handle the SIGTERM signal to gracefully shutdown."""
         self._run = False

@@ -42,6 +42,8 @@ class Run:
         self._expected_ends = config.pre_amount
         self._meta_data_storage = MetaDataStorage(Path("/meta_data"))
 
+    def stop(self):
+        self.__handle_sigterm(None, None)
 
     def __handle_sigterm(self, signum, frame):
         self.input_source.close()
