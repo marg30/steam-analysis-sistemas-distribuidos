@@ -34,7 +34,11 @@ class Run:
 
     def __check_consensus(self, node_name):
         recovery = self.current_recoveries[node_name]
-        if "consensus" in recovery.keys():
+        if (
+            "consensus" in recovery.keys()
+            or recovery["attempts"] >= self.MAX_RECOVERY_ATTEMPTS
+            or time.time() - recovery["timestamp"] > self.config.consensus_timeout
+        ):
             return "APPROVED"
         if recovery["denies"] + recovery["approvals"] == len(self._alive_supervisors()):
             return "ABORT"
@@ -80,11 +84,11 @@ class Run:
             MsgBuilder.recover_node(self.config.node_name, node_name, timestamp),
             12345
         )
-        self._nodes_starting[node_name] = timestamp
 
     def __recover_command(self, node_name):
         result = subprocess.run(['docker', 'start', node_name], check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         logging.info('Command executed. Result={}. Output={}. Error={}'.format(result.returncode, result.stdout, result.stderr))
+        self._nodes_starting[node_name] = time.time()
         # logging.warning(f"[{self.config.node_name}] Skipping consensus after {attempts} attempts for {node_name}")
 
     def _handle_recovery_node_msg(self, data, address):
