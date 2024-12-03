@@ -1,7 +1,7 @@
 """Supervisor module"""
 import logging
+import random
 import subprocess
-import threading
 import time
 
 from cache import TTLDict
@@ -20,190 +20,163 @@ class Run:
         self._nodes_status = TTLDict(
             ttl=self.config.time_between_status * 5
         )
+        self._nodes_starting = TTLDict(
+            ttl=self.config.recovery_cooldown
+        )
         self.is_leader = False
         self.sock = None
-        self.supervisors = {}
         self.approvals_needed = 0
         self.current_recoveries = {}
-        self.recoveries_in_progress_from_others = {}
 
     def stop(self):
         logging.info(f"[{self.config.node_name}] Received shutdown request.")
         self._shutdown_flag.value = 1
 
+    def __check_consensus(self, node_name):
+        recovery = self.current_recoveries[node_name]
+        if (
+            "consensus" in recovery.keys()
+            or recovery["attempts"] >= self.MAX_RECOVERY_ATTEMPTS
+            or time.time() - recovery["timestamp"] > self.config.consensus_timeout
+        ):
+            return "APPROVED"
+        if recovery["denies"] + recovery["approvals"] == len(self._alive_supervisors()):
+            return "ABORT"
+        return "WAIT"
+
     def __check_nodes(self):
         for node_name in self.config.nodes_to_check:
             if node_name == self.config.node_name:
                 continue
-            if node_name in self._nodes_status:
+            if node_name in self._nodes_status or node_name in self._nodes_starting:
                 continue
+
             if node_name in self.current_recoveries:
-                continue
-            if node_name in self.recoveries_in_progress_from_others:
-                if time.time() - self.recoveries_in_progress_from_others[node_name] > self.config.consensus_timeout:
-                    del self.recoveries_in_progress_from_others[node_name]
-            if node_name in self.supervisors:
-                self.supervisors[node_name]["status"] = "dead"
-                self._update_approvals_needed()
-                if self.approvals_needed == 0:
-                    for supervisor_id in self.supervisors.keys():
-                        self.__recover_command(supervisor_id)
-                        self._nodes_status[supervisor_id] = time.time()
-                    return
+                recovery = self.current_recoveries[node_name]
+                consensus = self.__check_consensus(node_name)
+                if consensus == "ABORT":
+                    logging.info(f"[{self.config.node_name}] Consensus not reached for recovering {node_name}, attempt {recovery['attempts']}")
+                elif consensus == "WAIT":
+                    continue
+                else:
+                    logging.info(f"[{self.config.node_name}] Consensus reached for {node_name}")
+                    self.__recover_command(node_name)
+                    continue
+
             self.__send_recovery_request(node_name)
 
     def __send_recovery_request(self, node_name):
+        if node_name in self._nodes_starting:
+            logging.info(f"Cooldown active for {node_name}, skipping recovery request.")
+            return
+        if self.approvals_needed == 0:
+            self.__recover_command(node_name)
+            return
         timestamp = time.time()
         logging.info(f"[{self.config.node_name}] Initiating recovery for: {node_name} at {timestamp}")
-        if node_name not in self.current_recoveries:
-            self.current_recoveries[node_name] = {
-                "timestamp": timestamp,
-                "event": threading.Event(),
-                "approvals": 0,
-                "attempts": 0,
-                "thread": None
-            }
-        recovery = self.current_recoveries[node_name]
-        recovery["timestamp"] = timestamp
-        recovery["attempts"] += 1
-
-        try:
-            for supervisor_id, supervisor in self.supervisors.items():
-                if supervisor_id == self.config.node_name:
-                    continue
-                self.sock.send(
-                    MsgBuilder.recover_node(self.config.node_name, node_name, timestamp),
-                    supervisor["address"]
-                )
-        except PermissionError as e:
-            logging.error(f"Broadcast failed due to permission error: {e}")
-            del self.current_recoveries[node_name]
-            return
-        except Exception as e:
-            logging.error(f"Unexpected error: {e}")
-            del self.current_recoveries[node_name]
-            return
-
-        thread = threading.Thread(target=self.__recover_node, args=(node_name, recovery["event"], recovery["attempts"]))
-        recovery["thread"] = thread
-        thread.start()
+        self.current_recoveries[node_name] = {
+            "timestamp": timestamp,
+            "approvals": 0,
+            "denies": 0,
+            "attempts": self.current_recoveries.get(node_name, {}).get("attempts", 0) + 1
+        }
+        self.sock.send_broadcast(
+            MsgBuilder.recover_node(self.config.node_name, node_name, timestamp),
+            12345
+        )
 
     def __recover_command(self, node_name):
         result = subprocess.run(['docker', 'start', node_name], check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         logging.info('Command executed. Result={}. Output={}. Error={}'.format(result.returncode, result.stdout, result.stderr))
-
-    def __recover_node(self, node_name, event, attempts):
-        event_set = event.wait(self.config.consensus_timeout)
-        if event_set or attempts > self.MAX_RECOVERY_ATTEMPTS:
-            if not event_set:
-                logging.warning(f"[{self.config.node_name}] Skipping consensus after {attempts} attempts for {node_name}")
-            self.__recover_command(node_name)
-        else:
-            logging.info(f"[{self.config.node_name}] Consensus not reached for recovering {node_name}, attempt {attempts}")
+        self._nodes_starting[node_name] = time.time()
+        # logging.warning(f"[{self.config.node_name}] Skipping consensus after {attempts} attempts for {node_name}")
 
     def _handle_recovery_node_msg(self, data, address):
         logging.info(f"[{self.config.node_name}] Received RECOVER_NODE: {data}")
         target_node = data["node_to_recover"]
-        if target_node in self.current_recoveries:
-            self._handle_recovery_request(data, address, target_node)
-        else:
-            self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
-            self._nodes_status[target_node] = time.time()
-            self.recoveries_in_progress_from_others[target_node] = time.time()
-
-    def _handle_recovery_request(self, data, address, target_node):
         incoming_timestamp = data["timestamp"]
-        recovery = self.current_recoveries[target_node]
-        if incoming_timestamp < recovery["timestamp"]:
-            logging.info(f"[{self.config.node_name}] Cancelling local recovery for {target_node} in favor of earlier request.")
-            recovery["event"].clear()
-            if recovery["thread"]:
-                recovery["thread"].join()
-            del self.current_recoveries[target_node]
+        # CASE 1: Not recovering that node
+        if not target_node in self.current_recoveries:
             self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
-            self._nodes_status[target_node] = time.time()
-            self.recoveries_in_progress_from_others[target_node] = time.time()
-        else:
-            logging.info(f"[{self.config.node_name}] Ignoring RECOVER_NODE for {target_node} from {data['node_id']} with later timestamp.")
-    
+            logging.info(f"[{self.config.node_name}] Not recovering {target_node}, sending RECOVERY_OK.")
+            if target_node not in self._nodes_starting:
+                self._nodes_starting[target_node] = incoming_timestamp
+            return
+
+        recovery = self.current_recoveries[target_node]
+        # CASE 2: Recovering that node and I win
+        if incoming_timestamp >= recovery["timestamp"]:
+            self.sock.send(MsgBuilder.recovery_deny(self.config.node_name, target_node), address)
+            logging.info(f"[{self.config.node_name}] Denying RECOVER_NODE for {target_node} from {data['node_id']} with later timestamp.")
+            return
+
+        # CASE 3: Recovering that node and I lose
+        self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
+        logging.info(f"[{self.config.node_name}] Cancelling local recovery for {target_node} in favor of earlier request.")
+        del self.current_recoveries[target_node]
+
     def _handle_recovery_ok_msg(self, data):
-        logging.info(f"[{self.config.node_name}] Received RECOVERY_OK: {data}")
+        target_node = data["node_to_recover"]
+        if target_node not in self.current_recoveries:
+            return
+        recovery = self.current_recoveries[target_node]
+        recovery["approvals"] += 1
+        if recovery["approvals"] >= self.approvals_needed:
+            recovery["consensus"] = True
+            logging.info(f"[{self.config.node_name}] Consensus updated for {target_node}")
+        logging.info(f"[{self.config.node_name}] Received RECOVERY_OK: Approvals for {target_node}: {recovery['approvals']}/{self.approvals_needed} - {data}")
+
+    def _handle_recovery_deny_msg(self, data):
         target_node = data["node_to_recover"]
         if target_node in self.current_recoveries:
             recovery = self.current_recoveries[target_node]
-            recovery["approvals"] += 1
-            logging.info(f"[{self.config.node_name}] Approvals for {target_node}: {recovery['approvals']}/{self.approvals_needed}")
+            recovery["denies"] += 1
             if recovery["approvals"] >= self.approvals_needed:
-                recovery["event"].set()
-                logging.info(f"[{self.config.node_name}] Consensus reached for recovering {target_node}")
-                self._nodes_status[target_node] = time.time()
-                if recovery["thread"]:
-                    recovery["thread"].join()                    
-                del self.current_recoveries[target_node]
-    
-    def _handle_announce(self, data, address):
-        logging.info(f"[{self.config.node_name}] Received ANNOUNCE: {data}")
-        incoming_node_id = str(data["node_id"])
-        if incoming_node_id == str(self.config.node_name):
-            return
-        if incoming_node_id not in self.supervisors or self.supervisors[incoming_node_id]["status"] == "dead":
-            self.supervisors[incoming_node_id] = { "status": "alive", "address": address }
-            self.sock.send(
-                MsgBuilder.announce(self.config.node_name),
-                address
-            )
-            self._update_approvals_needed()
+                recovery["consensus"] = True
+                logging.info(f"[{self.config.node_name}] Consensus updated for {target_node}")
+            logging.info(f"[{self.config.node_name}] Received RECOVERY_DENY: Approvals for {target_node}: {recovery['approvals']}/{self.approvals_needed} - {data}")
 
     def _handle(self, data, address):
         if "msg_type" in data:
+            if data["node_id"] == self.config.node_name:
+                return
+            self._update_approvals_needed()
             if data["msg_type"] == MsgBuilder.RECOVER_NODE:
                 self._handle_recovery_node_msg(data, address)
             elif data["msg_type"] == MsgBuilder.RECOVERY_OK:
                 self._handle_recovery_ok_msg(data)
-            elif data["msg_type"] == MsgBuilder.ANNOUNCE:
-                self._handle_announce(data, address)
+            elif data["msg_type"] == MsgBuilder.RECOVERY_DENY:
+                self._handle_recovery_deny_msg(data)
         else:
+            # CASE Heartbeat
             incoming_node_name = str(data["node_name"])
             if incoming_node_name == str(self.config.node_name):
                 return
             logging.debug(f"[{self.config.node_name}] Received: {data}")
+            self.current_recoveries.pop(incoming_node_name, None)
             self._nodes_status[incoming_node_name] = data["status"]
 
-    def _announce_to_supervisors(self):
-        self.sock.send_broadcast(
-            MsgBuilder.announce(self.config.node_name),
-            12345
-        )
+    def _alive_supervisors(self):
+        return [node_name for node_name in self._nodes_status.keys() if node_name.startswith("supervisor")]
 
     def _update_approvals_needed(self):
-        supervisors_alived = len([s for s in self.supervisors.values() if s["status"] == "alive"])
-        self.approvals_needed = (supervisors_alived // 2 + 1) if supervisors_alived > 0 else 0
+        supervisors_alive = len(self._alive_supervisors())
+        self.approvals_needed = supervisors_alive
 
     def _start_up_phase(self):
-        start_time = time.time()
-        startup_period = self.config.announce_interval
-        logging.info(f"[{self.config.node_name}] Entering start-up phase.")
-        self._announce_to_supervisors()
-        while time.time() - start_time < startup_period:
-            try:
-                msg, address = self.sock.receive()
-                self._handle(msg, address)
-            except TimeoutError:
-                continue
-
-        logging.info(f"[{self.config.node_name}] Start-up phase completed.")
+        time.sleep(2)
 
     def run(self):
         self.sock = UDPSocket()
         self.sock.bind(('', 12345)) # UNHARDCODE PORT
-        self._start_up_phase()
+        self._start_up_phase() # TODO change to cooldown
 
         last_check = time.time()
         check_interval = self.config.time_between_status
         logging.info(f"Checking {self.config.nodes_to_check}")
+        random.shuffle(self.config.nodes_to_check)
         while not self._shutdown_flag.value:
             msg, address = self.sock.receive()
             self._handle(msg, address)
-
             if time.time() - last_check >= check_interval:
                 self.__check_nodes()
