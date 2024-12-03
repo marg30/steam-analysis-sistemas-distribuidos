@@ -336,7 +336,7 @@ class Server:
 
     def __close(self, msg):
         with self.storage.get(self._petition_id) as metadata:
-         metadata[MDKeys.client_closed.value] = True
+            metadata[MDKeys.client_closed.value] = True
 
     def __handle_client_connection(self, client_sock: socket.socket):
         """
