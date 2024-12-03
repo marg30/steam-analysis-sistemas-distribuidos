@@ -53,6 +53,8 @@ class Run:
     def __check_finished(self, meta_data):
         if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
+        return len(set(meta_data.get("unique_ends_received", []))) == self._pre_amount
+        return True
         return meta_data["processed"] >= meta_data["to_process"]
 
 

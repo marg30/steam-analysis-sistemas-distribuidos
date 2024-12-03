@@ -51,6 +51,8 @@ class Top10PlaytimeQuery:
     def __check_finished(self, metadata):
         if metadata.get("ends_received", 0) < self._pre_amount:
             return False
+        logging.info(f"------------Ends received: {metadata.get('unique_ends_received', [])}")
+        return len(set(metadata.get("unique_ends_received", []))) == self._pre_amount
         return metadata["processed"] >= metadata["to_process"]
 
 

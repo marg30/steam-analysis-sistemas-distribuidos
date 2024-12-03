@@ -67,6 +67,8 @@ class BaseAccumulator:
     def _check_finished(self, meta_data):
         if meta_data.get("ends_received", 0) < self._pre_amount:
             return False
+        logging.info(f"------------Ends received: {meta_data.get('unique_ends_received', [])}")
+        return len(set(meta_data.get("unique_ends_received", []))) == self._pre_amount
         return meta_data["processed"] >= meta_data["to_process"]
 
 
