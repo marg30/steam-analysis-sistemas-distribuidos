@@ -20,11 +20,13 @@ class Run:
         self._nodes_status = TTLDict(
             ttl=self.config.time_between_status * 5
         )
+        self._nodes_starting = TTLDict(
+            ttl=self.config.recovery_cooldown
+        )
         self.is_leader = False
         self.sock = None
         self.approvals_needed = 0
         self.current_recoveries = {}
-        self.recoveries_in_progress_from_others = {}
 
     def stop(self):
         logging.info(f"[{self.config.node_name}] Received shutdown request.")
@@ -42,7 +44,7 @@ class Run:
         for node_name in self.config.nodes_to_check:
             if node_name == self.config.node_name:
                 continue
-            if node_name in self._nodes_status:
+            if node_name in self._nodes_status or node_name in self._nodes_starting:
                 continue
 
             if node_name in self.current_recoveries:
@@ -55,19 +57,12 @@ class Run:
                 else:
                     logging.info(f"[{self.config.node_name}] Consensus reached for {node_name}")
                     self.__recover_command(node_name)
-                    del self.current_recoveries[node_name]
                     continue
-            if node_name in self.recoveries_in_progress_from_others:
-                if time.time() - self.recoveries_in_progress_from_others[node_name] > self.config.consensus_timeout:
-                    del self.recoveries_in_progress_from_others[node_name]
-                else:
-                    continue
-            self._update_approvals_needed()
+
             self.__send_recovery_request(node_name)
 
     def __send_recovery_request(self, node_name):
-        recovery = self.current_recoveries.get(node_name)
-        if recovery and time.time() - recovery["timestamp"] < self.config.recovery_cooldown:
+        if node_name in self._nodes_starting:
             logging.info(f"Cooldown active for {node_name}, skipping recovery request.")
             return
         if self.approvals_needed == 0:
@@ -79,12 +74,13 @@ class Run:
             "timestamp": timestamp,
             "approvals": 0,
             "denies": 0,
-            "attempts": recovery["attempts"] + 1 if recovery else 1,
+            "attempts": self.current_recoveries.get(node_name, {}).get("attempts", 0) + 1
         }
         self.sock.send_broadcast(
             MsgBuilder.recover_node(self.config.node_name, node_name, timestamp),
             12345
         )
+        self._nodes_starting[node_name] = timestamp
 
     def __recover_command(self, node_name):
         result = subprocess.run(['docker', 'start', node_name], check=False, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -98,10 +94,9 @@ class Run:
         # CASE 1: Not recovering that node
         if not target_node in self.current_recoveries:
             self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
-            self.recoveries_in_progress_from_others[target_node] = min(
-                self.recoveries_in_progress_from_others.get(target_node, incoming_timestamp),
-                incoming_timestamp
-            )
+            logging.info(f"[{self.config.node_name}] Not recovering {target_node}, sending RECOVERY_OK.")
+            if target_node not in self._nodes_starting:
+                self._nodes_starting[target_node] = incoming_timestamp
             return
 
         recovery = self.current_recoveries[target_node]
@@ -115,10 +110,6 @@ class Run:
         self.sock.send(MsgBuilder.recovery_ok(self.config.node_name, target_node), address)
         logging.info(f"[{self.config.node_name}] Cancelling local recovery for {target_node} in favor of earlier request.")
         del self.current_recoveries[target_node]
-        self.recoveries_in_progress_from_others[target_node] = min(
-            self.recoveries_in_progress_from_others.get(target_node, incoming_timestamp),
-            incoming_timestamp
-        )
 
     def _handle_recovery_ok_msg(self, data):
         target_node = data["node_to_recover"]
@@ -158,6 +149,7 @@ class Run:
             if incoming_node_name == str(self.config.node_name):
                 return
             logging.debug(f"[{self.config.node_name}] Received: {data}")
+            self.current_recoveries.pop(incoming_node_name, None)
             self._nodes_status[incoming_node_name] = data["status"]
 
     def _alive_supervisors(self):
